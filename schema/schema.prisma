@@ -1,0 +1,353 @@
+// ============================================================
+// Wave CRM — Schema base (multi-tenant)
+// Next.js + TypeScript + Prisma
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql" // troque para "mysql" ou "sqlite" se preferir
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum UserRole {
+  OWNER   // quem registrou a empresa; dono da conta (billing)
+  ADMIN   // gerencia usuários, pipelines, configurações
+  MANAGER // vê relatórios da equipe, gerencia deals
+  SALES   // opera o dia a dia do pipeline
+}
+
+enum DealStatus {
+  OPEN // ainda circulando no pipeline
+  WON  // ganho
+  LOST // perdido
+}
+
+enum ActivityType {
+  NOTE         // anotação manual
+  MESSAGE      // WhatsApp / SMS / chat (o lado "conversacional")
+  EMAIL
+  CALL
+  MEETING
+  STAGE_CHANGE // registro automático de movimentação no pipeline
+  TASK_DONE    // registro automático quando uma task é concluída
+}
+
+enum TaskStatus {
+  PENDING
+  DONE
+  CANCELLED
+}
+
+// ============================================================
+// ORGANIZATION — o TENANT (a empresa que assina/usa o Wave)
+// É a fronteira de isolamento: todo dado operacional pertence
+// a exatamente uma Organization.
+// ============================================================
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique // p/ subdomínio ou path: wave.app/acme
+  seatLimit Int      @default(5) // teto de usuários (regra de negócio)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Tudo que vive dentro do tenant
+  users      User[]
+  companies  Company[]
+  contacts   Contact[]
+  pipelines  Pipeline[]
+  stages     Stage[]
+  deals      Deal[]
+  activities Activity[]
+  tasks      Task[]
+  tags       Tag[]
+  invitations Invitation[]
+}
+
+// ============================================================
+// USUÁRIOS (membros de UMA organização)
+// ============================================================
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique // global; ver nota no chat sobre email por-org
+  passwordHash String
+  role         UserRole @default(SALES)
+  avatarUrl    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Tenant a que pertence
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  // Relações de "propriedade"
+  contacts   Contact[]
+  deals      Deal[]
+  activities      Activity[] // autor da atividade
+  tasks           Task[]
+  sentInvitations Invitation[] // convites que este usuário enviou
+
+  @@index([organizationId])
+  @@index([email])
+}
+
+// ============================================================
+// COMPANY — a empresa DO CLIENTE (dado dentro do CRM, B2B)
+// Não confundir com Organization (o tenant).
+// ============================================================
+
+model Company {
+  id        String   @id @default(cuid())
+  name      String
+  domain    String?
+  phone     String?
+  industry  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  contacts Contact[]
+  deals    Deal[]
+
+  @@index([organizationId])
+  @@index([name])
+}
+
+// ============================================================
+// CONTATO (lead / cliente)
+// ============================================================
+
+model Contact {
+  id        String   @id @default(cuid())
+  firstName String
+  lastName  String?
+  email     String?
+  phone     String?
+  source    String? // origem: "site", "indicação", "whatsapp"...
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  owner   User   @relation(fields: [ownerId], references: [id])
+  ownerId String
+
+  company   Company? @relation(fields: [companyId], references: [id])
+  companyId String?
+
+  deals      Deal[]
+  activities Activity[]
+  tasks      Task[]
+  tags       Tag[]      @relation("ContactTags")
+
+  @@index([organizationId])
+  @@index([ownerId])
+  @@index([email])
+  @@index([phone])
+}
+
+// ============================================================
+// PIPELINE + ESTÁGIOS
+// ============================================================
+
+model Pipeline {
+  id        String   @id @default(cuid())
+  name      String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  stages Stage[]
+  deals  Deal[]
+
+  @@index([organizationId])
+}
+
+model Stage {
+  id          String  @id @default(cuid())
+  name        String
+  order       Int // posição da coluna no board (0, 1, 2...)
+  color       String?
+  probability Int?    @default(0) // 0–100, p/ forecast ponderado
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  pipeline   Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  pipelineId String
+
+  deals Deal[]
+
+  @@unique([pipelineId, order])
+  @@index([organizationId])
+  @@index([pipelineId])
+}
+
+// ============================================================
+// NEGÓCIO (deal) — a entidade que anda no pipeline
+// ============================================================
+
+model Deal {
+  id       String     @id @default(cuid())
+  title    String
+  value    Decimal    @default(0) @db.Decimal(12, 2)
+  currency String     @default("BRL")
+  status   DealStatus @default(OPEN)
+
+  expectedCloseDate DateTime?
+  wonAt             DateTime?
+  lostAt            DateTime?
+  lostReason        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  pipeline   Pipeline @relation(fields: [pipelineId], references: [id])
+  pipelineId String
+  stage      Stage    @relation(fields: [stageId], references: [id])
+  stageId    String
+
+  owner   User   @relation(fields: [ownerId], references: [id])
+  ownerId String
+  contact   Contact? @relation(fields: [contactId], references: [id])
+  contactId String?
+  company   Company? @relation(fields: [companyId], references: [id])
+  companyId String?
+
+  activities Activity[]
+  tasks      Task[]
+  tags       Tag[]      @relation("DealTags")
+
+  @@index([organizationId])
+  @@index([stageId])
+  @@index([ownerId])
+  @@index([status])
+}
+
+// ============================================================
+// ATIVIDADE — a timeline conversacional (polimórfica)
+// ============================================================
+
+model Activity {
+  id        String       @id @default(cuid())
+  type      ActivityType
+  body      String?
+  metadata  Json? // ex.: { fromStageId, toStageId } num STAGE_CHANGE
+  createdAt DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  user   User?   @relation(fields: [userId], references: [id])
+  userId String?
+
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId String?
+  deal      Deal?    @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  dealId    String?
+
+  @@index([organizationId])
+  @@index([contactId, createdAt])
+  @@index([dealId, createdAt])
+}
+
+// ============================================================
+// TAREFA — follow-ups com data
+// ============================================================
+
+model Task {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  dueDate     DateTime?
+  status      TaskStatus @default(PENDING)
+  completedAt DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  owner   User   @relation(fields: [ownerId], references: [id])
+  ownerId String
+
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId String?
+  deal      Deal?    @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  dealId    String?
+
+  @@index([organizationId])
+  @@index([ownerId, status])
+  @@index([dueDate])
+}
+
+// ============================================================
+// TAG — categorização flexível (many-to-many), escopada por tenant
+// ============================================================
+
+model Tag {
+  id    String  @id @default(cuid())
+  name  String
+  color String?
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  contacts Contact[] @relation("ContactTags")
+  deals    Deal[]    @relation("DealTags")
+
+  @@unique([organizationId, name]) // nome único DENTRO da empresa
+  @@index([organizationId])
+}
+
+// ============================================================
+// INVITATION — convite para um novo membro entrar na empresa
+// A role do futuro membro é definida AQUI (por quem convida),
+// nunca escolhida por quem se registra.
+// ============================================================
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+model Invitation {
+  id        String           @id @default(cuid())
+  email     String // quem está sendo convidado
+  role      UserRole         @default(SALES) // cargo já definido no convite
+  token     String           @unique // vai no link: /invite/aceitar?token=...
+  status    InvitationStatus @default(PENDING)
+  expiresAt DateTime
+  createdAt DateTime         @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  invitedBy   User   @relation(fields: [invitedById], references: [id])
+  invitedById String
+
+  @@unique([organizationId, email]) // 1 convite ativo por email/empresa
+  @@index([organizationId])
+  @@index([token])
+}

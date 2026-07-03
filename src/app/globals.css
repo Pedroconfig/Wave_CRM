@@ -1,0 +1,424 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --font-heading: var(--font-sans);
+  --font-data: var(--font-data);
+
+  --color-won: var(--won);
+  --color-won-foreground: var(--won-foreground);
+  --color-lost: var(--lost);
+  --color-lost-foreground: var(--lost-foreground);
+  --color-overdue: var(--overdue);
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+/* ============================================================
+   Wave · Indigo — canvas-soft page, white cards, hairline borders,
+   electric-indigo CTA/accent, deep-navy "ink" text (never pure black).
+   Design direction now audit-driven (see CLAUDE.md "Design system"):
+   one accent, tinted shadows, no gradients-as-decoration outside the
+   mesh signature, real hierarchy via weight — not a static spec doc.
+   ============================================================ */
+:root {
+  --radius: 0.5rem; /* md ≈ 6px inputs · lg 8px · xl ≈ 12px cards */
+
+  --background: #f6f9fc; /* canvas-soft */
+  --foreground: #0d253d; /* ink */
+  --card: #ffffff; /* canvas */
+  --card-foreground: #0d253d;
+  --popover: #ffffff;
+  --popover-foreground: #0d253d;
+
+  --primary: #533afd; /* indigo — CTA + link emphasis only */
+  --primary-foreground: #ffffff;
+  --secondary: #eceafe; /* pale indigo (pill-tag-soft family) */
+  --secondary-foreground: #2e2b8c; /* primary-press */
+  --muted: #eef2f7;
+  --muted-foreground: #5a6b85; /* ink-mute — ~5.1:1 on canvas, real margin above AA's 4.5:1 */
+  --accent: #eef2f7;
+  --accent-foreground: #0d253d;
+  --destructive: #ea2261; /* ruby — accent, never a button fill */
+
+  --border: #e3e8ee; /* hairline */
+  --input: #a8c3de; /* hairline-input (cooler) */
+  --ring: #533afd;
+
+  /* semantic status */
+  --won: #059669;
+  --won-foreground: #ffffff;
+  --lost: #ea2261; /* ruby */
+  --lost-foreground: #ffffff;
+  --overdue: #b45309;
+
+  /* dark-app shell: sidebar stays brand-dark navy in BOTH themes */
+  --sidebar: #1c1e54; /* brand-dark-900 */
+  --sidebar-foreground: #e7e8f8;
+  --sidebar-primary: #665efd; /* indigo-soft pops on navy */
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #2d2f6e;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2d2f6e;
+  --sidebar-ring: #665efd;
+
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+}
+
+/* ============================================================
+   Dark — deep indigo-navy app shell
+   ============================================================ */
+.dark {
+  --background: #101233;
+  --foreground: #e8eaf6;
+  --card: #191b4a;
+  --card-foreground: #e8eaf6;
+  --popover: #191b4a;
+  --popover-foreground: #e8eaf6;
+
+  --primary: #665efd; /* indigo-soft */
+  --primary-foreground: #ffffff;
+  --secondary: #26285f;
+  --secondary-foreground: #e8eaf6;
+  --muted: #212353;
+  --muted-foreground: #9fa3cf;
+  --accent: #26285f;
+  --accent-foreground: #e8eaf6;
+  --destructive: #f2557f;
+
+  --border: #2c2e6b;
+  --input: #3a3d80;
+  --ring: #665efd;
+
+  --won: #34d399;
+  --won-foreground: #0b1533;
+  --lost: #f2557f;
+  --lost-foreground: #ffffff;
+  --overdue: #f59e0b;
+
+  --sidebar: #14163e;
+  --sidebar-foreground: #e7e8f8;
+  --sidebar-primary: #665efd;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #26285f;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2c2e6b;
+  --sidebar-ring: #665efd;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-light;
+    font-feature-settings: "ss01";
+    text-wrap: pretty;
+  }
+  html {
+    @apply font-sans antialiased;
+  }
+  /* Tabular figures (tnum) for currency, forecasts, data columns —
+     also switches to the dedicated data face (IBM Plex Mono) so numbers
+     read distinctly from UI text. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    font-family: var(--font-data), ui-monospace, monospace;
+  }
+}
+
+/* ============================================================
+   Gradient mesh — the brand's atmospheric backdrop signature.
+   Cream / lavender / indigo / magenta / ruby radials, blurred.
+   Reusable: place inside a `relative overflow-hidden` container.
+   ============================================================ */
+.bg-mesh {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(42% 80% at 6% 20%, #f5e9d4 0%, transparent 100%),
+    radial-gradient(38% 75% at 30% 10%, #b9b9f9 0%, transparent 100%),
+    radial-gradient(42% 80% at 55% 25%, #665efd 0%, transparent 100%),
+    radial-gradient(34% 70% at 80% 15%, #f96bee 0%, transparent 100%),
+    radial-gradient(38% 75% at 98% 28%, #ea2261 0%, transparent 100%);
+  filter: blur(48px);
+  opacity: 0.55;
+}
+.dark .bg-mesh {
+  opacity: 0.22;
+}
+/* Full-intensity variant for immersive surfaces (auth/invite brand panel) —
+   the diluted top-band version above stays the default for in-app use. */
+.bg-mesh-strong {
+  opacity: 0.9;
+}
+.dark .bg-mesh-strong {
+  opacity: 0.5;
+}
+
+/* ============================================================
+   Auth form backdrop. A quieter companion to the brand panel:
+   soft tint, fine grid, and a center vignette behind the card.
+   ============================================================ */
+.auth-form-backdrop {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      48% 36% at 86% 18%,
+      color-mix(in srgb, var(--primary) 14%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(42% 34% at 12% 82%, rgb(249 107 238 / 0.1), transparent 72%),
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--primary) 5%, var(--background)) 0%,
+      var(--background) 48%,
+      color-mix(in srgb, var(--background) 92%, #ffffff) 100%
+    );
+}
+.auth-form-backdrop::before,
+.auth-form-backdrop::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+.auth-form-backdrop::before {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--primary) 24%, transparent) 1px,
+    transparent 1.35px
+  );
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse at center, black 0%, transparent 72%);
+  opacity: 0.18;
+}
+.auth-form-backdrop::after {
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--background) 88%, transparent) 0%,
+      transparent 24%,
+      transparent 76%,
+      color-mix(in srgb, var(--background) 90%, transparent) 100%
+    ),
+    radial-gradient(
+      ellipse at center,
+      transparent 0 42%,
+      color-mix(in srgb, var(--background) 86%, transparent) 78%
+    );
+}
+.dark .auth-form-backdrop {
+  background:
+    radial-gradient(
+      48% 36% at 86% 18%,
+      color-mix(in srgb, var(--primary) 18%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(42% 34% at 12% 82%, rgb(249 107 238 / 0.08), transparent 72%),
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--primary) 7%, var(--background)) 0%,
+      var(--background) 52%,
+      color-mix(in srgb, var(--background) 84%, #05071f) 100%
+    );
+}
+.dark .auth-form-backdrop::before {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--sidebar-foreground) 16%, transparent) 1px,
+    transparent 1.35px
+  );
+  opacity: 0.14;
+}
+
+@keyframes auth-focus-pulse {
+  0%,
+  100% {
+    opacity: 0.52;
+    transform: scale(0.985);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.012);
+  }
+}
+
+.auth-focus-field {
+  --auth-focus-line: color-mix(in srgb, var(--primary) 42%, transparent);
+  --auth-focus-soft: color-mix(in srgb, var(--primary) 13%, transparent);
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  width: min(88%, 32rem);
+  height: min(72dvh, 38rem);
+  transform: translate(-50%, -50%);
+}
+.auth-focus-field::before,
+.auth-focus-field::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+}
+.auth-focus-field::before {
+  inset: 0;
+  border-radius: calc(var(--radius-xl) * 1.35);
+  background:
+    linear-gradient(var(--auth-focus-line), var(--auth-focus-line)) left top /
+      5.5rem 1px no-repeat,
+    linear-gradient(var(--auth-focus-line), var(--auth-focus-line)) left top /
+      1px 5.5rem no-repeat,
+    linear-gradient(var(--auth-focus-line), var(--auth-focus-line)) right top /
+      5.5rem 1px no-repeat,
+    linear-gradient(var(--auth-focus-line), var(--auth-focus-line)) right top /
+      1px 5.5rem no-repeat,
+    linear-gradient(var(--auth-focus-line), var(--auth-focus-line)) left bottom /
+      5.5rem 1px no-repeat,
+    linear-gradient(var(--auth-focus-line), var(--auth-focus-line)) left bottom /
+      1px 5.5rem no-repeat,
+    linear-gradient(var(--auth-focus-line), var(--auth-focus-line)) right bottom /
+      5.5rem 1px no-repeat,
+    linear-gradient(var(--auth-focus-line), var(--auth-focus-line)) right bottom /
+      1px 5.5rem no-repeat;
+  opacity: 0.72;
+}
+.auth-focus-field::after {
+  inset: -1.75rem -1.25rem;
+  border-radius: calc(var(--radius-xl) * 1.8);
+  border: 1px solid color-mix(in srgb, var(--primary) 14%, transparent);
+  background:
+    radial-gradient(ellipse at center, var(--auth-focus-soft), transparent 60%),
+    linear-gradient(
+      115deg,
+      transparent 0 34%,
+      color-mix(in srgb, var(--primary) 18%, transparent) 48%,
+      transparent 62%
+    );
+  animation: auth-focus-pulse 5.8s ease-in-out infinite;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--primary) 12%, transparent),
+    0 26px 70px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+.dark .auth-focus-field {
+  --auth-focus-line: color-mix(in srgb, var(--sidebar-foreground) 34%, transparent);
+  --auth-focus-soft: color-mix(in srgb, var(--primary) 17%, transparent);
+}
+
+/* ============================================================
+   Flow lines — animated geometric backdrop for the auth brand
+   panel. A dashed stroke runs its offset to negative infinity,
+   reading as light traveling along the line. Pure CSS so the
+   site-wide prefers-reduced-motion rule above already freezes it.
+   ============================================================ */
+@keyframes flow-dash {
+  to {
+    stroke-dashoffset: -240;
+  }
+}
+.flow-line {
+  animation: flow-dash linear infinite;
+}
+
+/* ============================================================
+   Loading pulse — the WaveMark breathing in place, used on
+   route-level loading.tsx screens. Conveys "work is happening"
+   without a generic spinner. Pure CSS; reduced-motion rule above
+   already freezes it to a static mark.
+   ============================================================ */
+@keyframes wave-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+.loading-pulse {
+  animation: wave-pulse 1.4s ease-in-out infinite;
+}
+
+/* ============================================================
+   Icon chips — tinted, rounded containers behind an icon. The
+   container (not the glyph) is what reads as "considered" rather
+   than a bare stock icon; color via bg-<token>/12 text-<token>.
+   ============================================================ */
+.icon-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-lg);
+  flex-shrink: 0;
+}
+.icon-chip-sm {
+  width: 2rem;
+  height: 2rem;
+}
+.icon-chip-md {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.icon-chip-lg {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .auth-focus-field::after {
+    animation: none !important;
+    opacity: 0.68;
+    transform: none;
+  }
+}

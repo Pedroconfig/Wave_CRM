@@ -1,0 +1,2085 @@
+GUIA DO PROJETO WAVE CRM
+========================
+
+Este arquivo documenta como usar o projeto Wave CRM e o que cada funcao,
+componente, Server Action, rota e helper principal faz.
+
+Escopo analisado:
+- src/
+- schema/schema.prisma
+- prisma/seed.ts
+- package.json
+- docker-compose.yml
+- configuracoes principais do Next, Prisma, ESLint e shadcn
+
+Pastas geradas ou de dependencia, como node_modules, .next e artefatos de build,
+nao fazem parte da documentacao funcional.
+
+
+1. VISAO GERAL
+==============
+
+Wave CRM e um CRM multi-tenant para times de vendas. Cada empresa usuaria e uma
+Organization. Todos os dados operacionais pertencem a uma Organization:
+usuarios, empresas clientes, contatos, negocios, pipeline, estagios, atividades,
+tarefas, tags e convites.
+
+Principais fluxos do app:
+- Registrar uma empresa e criar o primeiro usuario OWNER.
+- Fazer login com email e senha.
+- Gerenciar pipeline de negocios.
+- Criar contatos e empresas clientes.
+- Criar tarefas de follow-up.
+- Registrar atividades em timelines de contatos e negocios.
+- Classificar contatos e negocios com tags.
+- Convidar membros para a organizacao.
+- Ver dashboard e relatorios com forecast ponderado.
+
+Stack principal:
+- Next.js 16.2.10 com App Router.
+- React 19.
+- TypeScript.
+- Prisma 6.19.3.
+- PostgreSQL via Docker.
+- Zod 4 para validacao.
+- jose para JWT.
+- bcryptjs para hash de senha.
+- Base UI, Phosphor Icons, Tailwind CSS e Framer Motion para UI.
+
+
+2. COMO RODAR O PROJETO
+=======================
+
+2.1. Subir o banco
+------------------
+
+Com Docker instalado:
+
+  npm run db:up
+
+O arquivo docker-compose.yml sobe um PostgreSQL 17 Alpine com:
+- usuario: wave
+- senha: wave
+- banco: wave_crm
+- porta local: 5432
+- volume persistente: wave_crm_pgdata
+
+2.2. Variaveis de ambiente
+--------------------------
+
+O projeto precisa de um arquivo .env com pelo menos:
+
+  DATABASE_URL="postgresql://wave:wave@localhost:5432/wave_crm"
+  AUTH_SECRET="um-segredo-longo-para-assinar-jwt"
+
+AUTH_SECRET e obrigatorio. Sem ele, src/lib/session-token.ts lancara erro ao
+assinar ou verificar sessoes.
+
+2.3. Instalar dependencias
+--------------------------
+
+  npm install
+
+O postinstall executa prisma generate.
+
+2.4. Rodar migracoes
+--------------------
+
+  npm run db:migrate
+
+O Prisma usa schema/schema.prisma como schema oficial.
+
+2.5. Popular dados demo
+-----------------------
+
+  npm run db:seed
+
+O seed cria ou reaproveita:
+- Organization: Acme Ltda
+- slug: acme
+- usuario OWNER: owner@acme.test
+- senha: password123
+- pipeline padrao, se a organizacao ainda nao tiver pipeline
+
+2.6. Rodar em desenvolvimento
+-----------------------------
+
+  npm run dev
+
+Acesse:
+
+  http://localhost:3000
+
+2.7. Build de producao
+----------------------
+
+  npm run build
+
+2.8. Rodar build
+----------------
+
+  npm run start
+
+2.9. Lint
+---------
+
+  npm run lint
+
+2.10. Prisma Studio
+-------------------
+
+  npm run db:studio
+
+
+3. COMO USAR O CRM
+==================
+
+3.1. Primeiro acesso
+--------------------
+
+Voce pode criar uma nova empresa em /register ou usar o usuario demo criado
+pelo seed:
+
+  email: owner@acme.test
+  senha: password123
+
+Ao registrar uma empresa:
+- cria uma Organization
+- cria um usuario OWNER
+- cria um pipeline padrao
+- cria os estagios Novo, Qualificado, Proposta e Negociacao
+- grava sessao e redireciona para /dashboard
+
+3.2. Login
+----------
+
+Use /login. O formulario envia email e senha para /api/auth/login.
+Se os dados forem validos:
+- senha e conferida com bcryptjs
+- JWT e assinado com AUTH_SECRET
+- cookie wave_session e gravado
+- usuario segue para /dashboard ou para a rota indicada em next
+
+3.3. Dashboard
+--------------
+
+Rota: /dashboard
+
+Mostra:
+- forecast ponderado do pipeline aberto
+- quantidade de negocios abertos
+- quantidade de contatos
+- quantidade de tarefas pendentes
+- atalhos para criar negocio, contato e tarefa
+- negocios recentes
+- proximas tarefas
+
+3.4. Negocios
+-------------
+
+Rota: /deals
+
+Mostra um board Kanban por estagio do pipeline. Cada card e um Deal.
+Voce pode:
+- criar negocio em /deals/new
+- editar negocio em /deals/[id]
+- arrastar negocio entre estagios
+- marcar como ganho
+- marcar como perdido
+- reabrir
+- excluir
+- adicionar atividades na timeline
+- anexar tags
+
+Campo Valor:
+- aceita formato brasileiro, como 10.000 ou 10.000,50
+- tambem aceita formatos simples como 10000 e 10000.50
+- banco salva Decimal(12,2)
+
+Forecast:
+- cada estagio tem uma probabilidade
+- quando existe historico suficiente, a probabilidade e dinamica
+- minimo de amostra: 5 negocios encerrados por estagio
+- formula dinamica: negocios ganhos que passaram pelo estagio / negocios
+  encerrados que passaram pelo estagio
+- abaixo da amostra minima, usa fallback do estagio
+
+3.5. Contatos
+-------------
+
+Rota: /contacts
+
+Voce pode:
+- listar contatos
+- criar contato em /contacts/new
+- editar contato em /contacts/[id]
+- associar contato a empresa
+- associar tags
+- adicionar atividades na timeline
+- excluir contato
+
+Ao excluir contato:
+- atividades e tarefas ligadas ao contato sao removidas por cascade quando
+  definido no schema
+
+3.6. Empresas
+-------------
+
+Rota: /companies
+
+Voce pode:
+- listar empresas clientes
+- criar empresa em /companies/new
+- editar empresa em /companies/[id]
+- excluir empresa
+
+Ao excluir empresa:
+- contatos e negocios ligados a ela nao sao apagados
+- a relacao companyId e desvinculada
+
+3.7. Tarefas
+------------
+
+Rota: /tasks
+
+Voce pode:
+- listar tarefas
+- criar tarefa em /tasks/new
+- editar tarefa em /tasks/[id]
+- vincular tarefa a contato
+- vincular tarefa a negocio
+- marcar tarefa como concluida
+- reabrir tarefa
+- cancelar tarefa
+- excluir tarefa
+
+Ao concluir uma tarefa vinculada a contato ou negocio:
+- o sistema registra uma atividade TASK_DONE na timeline correspondente
+
+3.8. Tags
+---------
+
+Rota: /tags
+
+Voce pode:
+- criar tags
+- definir cor
+- editar tags
+- excluir tags
+- usar tags em contatos e negocios
+
+Nome de tag e unico dentro da organizacao.
+
+3.9. Equipe
+-----------
+
+Rota: /team
+
+Usuarios OWNER e ADMIN podem:
+- ver membros
+- criar convites
+- escolher o cargo do convidado
+- copiar link de convite
+- revogar convites pendentes
+
+Usuarios sem permissao de gestao:
+- veem membros
+- nao criam convites
+
+Convite:
+- expira em 7 dias
+- carrega cargo definido por quem convidou
+- usuario convidado nao escolhe o proprio cargo
+- ao aceitar, cria usuario e inicia sessao
+
+3.10. Relatorios
+----------------
+
+Rota: /reports
+
+Mostra:
+- forecast ponderado
+- total de negocios abertos
+- total ganho
+- taxa de conversao
+- forecast por estagio
+- receita ganha por mes nos ultimos 6 meses
+- negocios por status
+
+
+4. MODELO DE DADOS
+==================
+
+4.1. Enums
+----------
+
+UserRole:
+- OWNER: dono inicial da organizacao
+- ADMIN: administra equipe e convites
+- MANAGER: gerencia vendas e relatorios
+- SALES: opera pipeline e rotina comercial
+
+DealStatus:
+- OPEN: negocio aberto
+- WON: negocio ganho
+- LOST: negocio perdido
+
+ActivityType:
+- NOTE: nota manual
+- MESSAGE: mensagem manual
+- EMAIL: email manual
+- CALL: ligacao manual
+- MEETING: reuniao manual
+- STAGE_CHANGE: atividade criada automaticamente ao mover negocio
+- TASK_DONE: atividade criada automaticamente ao concluir tarefa vinculada
+
+TaskStatus:
+- PENDING: pendente
+- DONE: concluida
+- CANCELLED: cancelada
+
+InvitationStatus:
+- PENDING: convite pendente
+- ACCEPTED: convite aceito
+- REVOKED: convite revogado
+- EXPIRED: convite expirado
+
+4.2. Models
+-----------
+
+Organization:
+- representa o tenant
+- contem users, companies, contacts, pipelines, stages, deals, activities,
+  tasks, tags e invitations
+- seatLimit define limite de usuarios
+
+User:
+- usuario de uma Organization
+- email e unico globalmente
+- tem role
+- pode ser dono de contacts, deals, activities, tasks e convites enviados
+
+Company:
+- empresa cliente dentro do CRM
+- pertence a Organization
+- pode ter contacts e deals
+
+Contact:
+- lead ou cliente pessoa
+- pertence a Organization
+- tem owner
+- pode ter company opcional
+- pode ter deals, activities, tasks e tags
+
+Pipeline:
+- funil de vendas de uma Organization
+- tem stages e deals
+
+Stage:
+- coluna do pipeline
+- tem order e probability
+- probability e fallback manual para forecast quando nao ha amostra dinamica
+
+Deal:
+- oportunidade de venda
+- tem title, value, currency, status e datas de fechamento
+- pertence a Organization, Pipeline, Stage e owner
+- pode ter contact, company, activities, tasks e tags
+
+Activity:
+- item de timeline
+- pode pertencer a contact ou deal
+- pode ser manual ou gerado pelo sistema
+- metadata guarda dados extras, como fromStageId e toStageId
+
+Task:
+- follow-up com data
+- pertence a owner
+- pode estar vinculado a contact ou deal
+
+Tag:
+- categoria flexivel
+- many-to-many com contacts e deals
+- unica por nome dentro da Organization
+
+Invitation:
+- convite para entrar em uma Organization
+- define email, role, token, status e expiresAt
+- unico por organizationId + email
+
+
+5. ARQUITETURA E PADROES
+========================
+
+5.1. Multi-tenancy
+------------------
+
+A fronteira de tenant e getTenantContext em src/lib/tenant.ts.
+Toda query operacional deve filtrar por organizationId.
+
+Padrao correto:
+
+  const { organizationId } = await getTenantContext();
+  const rows = await prisma.model.findMany({ where: { organizationId } });
+
+5.2. Autenticacao
+-----------------
+
+Senha:
+- hash com bcryptjs em src/lib/auth.ts
+- verificacao com bcryptjs
+
+Sessao:
+- JWT HS256 com jose em src/lib/session-token.ts
+- cookie wave_session
+- validade de 7 dias
+- cookie httpOnly
+- secure em producao
+- sameSite lax
+
+5.3. Protecao de rotas
+----------------------
+
+src/proxy.ts usa o novo padrao do Next 16 chamado proxy.
+Ele protege atualmente:
+- /dashboard
+
+Observacao tecnica:
+- as demais rotas app tambem chamam requireSession ou getTenantContext no layout
+  autenticado
+
+5.4. Server Actions
+-------------------
+
+Arquivos actions.ts usam "use server".
+Padrao geral:
+- ler tenant
+- validar FormData com Zod
+- validar ownership de relacoes
+- gravar com Prisma
+- revalidatePath
+- redirect quando a acao muda de pagina
+
+5.5. Client Components
+----------------------
+
+Formularios com useActionState:
+- CompanyForm
+- ContactForm
+- DealForm
+- TaskForm
+- TagForm
+- InviteForm
+- AddActivity
+- AcceptForm
+
+Componentes interativos:
+- Board
+- LoginForm
+- RegisterPage
+- LogoutButton
+- InviteLink
+- ThemeToggle
+- AppSidebar mobile drawer
+
+5.6. Forecast dinamico
+----------------------
+
+O calculo central fica em src/lib/forecast.ts.
+
+Fluxo:
+- buscar estagios
+- buscar deals WON e LOST do pipeline
+- buscar atividades STAGE_CHANGE desses deals
+- montar conjunto de estagios visitados por cada deal
+- contar amostra fechada por estagio
+- contar ganhos por estagio
+- se closedSample >= 5, usar probabilidade dinamica
+- se closedSample < 5, usar fallback Stage.probability
+
+5.7. Timeline
+-------------
+
+Atividades manuais sao:
+- NOTE
+- MESSAGE
+- EMAIL
+- CALL
+- MEETING
+
+Atividades de sistema:
+- STAGE_CHANGE
+- TASK_DONE
+
+Somente atividades manuais podem ser apagadas pela UI.
+
+
+6. MAPA DE FUNCOES POR ARQUIVO
+==============================
+
+6.1. src/lib/activity.ts
+------------------------
+
+MANUAL_ACTIVITY_TYPES:
+- lista os tipos de atividade que o usuario pode criar manualmente.
+- STAGE_CHANGE e TASK_DONE ficam fora porque sao criados pelo sistema.
+
+activityLabel(type):
+- recebe ActivityType.
+- retorna label em portugues para exibir na timeline.
+
+isManualActivity(type):
+- retorna true quando o tipo esta em MANUAL_ACTIVITY_TYPES.
+- usado para decidir se uma atividade pode ser excluida e para estilo visual.
+
+StageChangeMeta:
+- tipo TypeScript para metadata de movimentacao de stage.
+- campos opcionais: fromStageId e toStageId.
+
+6.2. src/lib/auth.ts
+--------------------
+
+hashPassword(plain):
+- recebe uma senha em texto puro.
+- retorna hash bcrypt com custo 12.
+- deve rodar apenas em ambiente Node.
+
+verifyPassword(plain, hash):
+- compara senha em texto puro contra hash bcrypt.
+- retorna true se bater, false se nao bater.
+
+6.3. src/lib/forecast.ts
+------------------------
+
+DEFAULT_MIN_CLOSED_SAMPLE:
+- constante interna.
+- define 5 negocios encerrados como amostra minima para ativar probabilidade
+  dinamica.
+
+clampProbability(probability):
+- funcao interna.
+- limita probabilidade entre 0 e 100.
+- arredonda valores decimais.
+- troca null ou undefined por 0.
+
+metadataStageIds(metadata):
+- funcao interna.
+- extrai fromStageId e toStageId de metadata JSON de STAGE_CHANGE.
+- ignora metadata vazia, arrays ou valores invalidos.
+
+calculateStageProbabilities(stages, closedDeals, stageChanges, minClosedSample):
+- funcao pura.
+- calcula probabilidade por estagio sem acessar banco.
+- considera o stageId atual de cada deal encerrado.
+- tambem considera estagios em atividades STAGE_CHANGE.
+- conta closedSample e wonSample por estagio.
+- usa probabilidade dinamica quando closedSample >= minClosedSample.
+- usa fallbackProbability quando a amostra e pequena.
+- retorna um mapa por id do stage com probability, fallbackProbability,
+  closedSample, wonSample e isDynamic.
+
+getDynamicStageProbabilities({ organizationId, pipelineId, stages, minClosedSample }):
+- busca dados reais no banco com Prisma.
+- se stages nao for informado, busca os stages do pipeline.
+- busca deals WON e LOST do pipeline.
+- busca atividades STAGE_CHANGE desses deals.
+- chama calculateStageProbabilities.
+- retorna mapa de probabilidade por stage id.
+
+StageProbabilityInput:
+- tipo dos estagios usados no calculo.
+
+StageProbabilityResult:
+- tipo do resultado por estagio.
+
+6.4. src/lib/format.ts
+----------------------
+
+formatCurrency(value, currency):
+- formata numero como moeda pt-BR.
+- padrao de moeda: BRL.
+- exemplo: 1500 vira R$ 1.500,00.
+
+formatCurrencyInput(value):
+- formata numero para input editavel de dinheiro.
+- nao inclui simbolo de moeda.
+- exemplo: 1500 vira 1.500,00.
+
+formatDateTime(date):
+- formata data e hora em pt-BR.
+
+formatDate(date):
+- formata somente data em pt-BR.
+- usa timeZone UTC para evitar alterar o dia por fuso horario.
+
+6.5. src/lib/pipeline.ts
+------------------------
+
+defaultPipelineData(organizationId):
+- retorna objeto Prisma para criar pipeline inicial.
+- cria Pipeline de Vendas.
+- cria estagios Novo 10%, Qualificado 30%, Proposta 60% e Negociacao 80%.
+
+getOrCreateDefaultPipelineId(organizationId):
+- busca o pipeline default ou o mais antigo da organizacao.
+- se nao existir, cria pipeline padrao.
+- retorna id do pipeline.
+
+6.6. src/lib/prisma.ts
+----------------------
+
+prisma:
+- instancia unica de PrismaClient.
+- em desenvolvimento, reaproveita globalThis para evitar excesso de conexoes
+  durante hot reload.
+- em producao, cria client normal.
+
+6.7. src/lib/roles.ts
+---------------------
+
+MANAGEMENT_ROLES:
+- roles que podem gerenciar equipe.
+- OWNER e ADMIN.
+
+INVITABLE_ROLES:
+- roles que podem ser atribuidas por convite.
+- ADMIN, MANAGER e SALES.
+- OWNER nunca e convidavel.
+
+roleLabel(role):
+- traduz role para portugues.
+- retorna a propria string quando nao encontra label.
+
+canManageTeam(role):
+- retorna true para OWNER ou ADMIN.
+- usado em TeamPage e actions de convite.
+
+6.8. src/lib/session-token.ts
+-----------------------------
+
+SESSION_COOKIE:
+- nome do cookie de sessao.
+- valor: wave_session.
+
+SESSION_MAX_AGE_SECONDS:
+- constante interna.
+- define validade da sessao em 7 dias.
+
+getSecret():
+- funcao interna.
+- le AUTH_SECRET do ambiente.
+- retorna segredo codificado para jose.
+- lanca erro se AUTH_SECRET nao estiver definido.
+
+signSession(payload):
+- assina payload de sessao como JWT HS256.
+- define issuedAt e expiracao.
+- retorna token string.
+
+verifySession(token):
+- verifica JWT.
+- valida se payload tem userId, organizationId, role, email e name.
+- retorna SessionPayload valido ou null.
+
+sessionCookieOptions:
+- opcoes usadas ao gravar cookie.
+- httpOnly, secure em producao, sameSite lax, path raiz e maxAge.
+
+SessionPayload:
+- tipo com userId, organizationId, role, email e name.
+
+6.9. src/lib/session.ts
+-----------------------
+
+getSession():
+- le cookie wave_session via next/headers.
+- valida token com verifySession.
+- retorna sessao ou null.
+
+requireSession():
+- chama getSession.
+- se nao houver sessao, redireciona para /login.
+- se houver, retorna SessionPayload.
+
+setSession(payload):
+- assina payload.
+- grava cookie de sessao.
+
+clearSession():
+- remove cookie de sessao.
+
+6.10. src/lib/sparkline.ts
+--------------------------
+
+buildSparklinePoints(values, width, height):
+- recebe serie numerica e dimensoes SVG.
+- retorna string points para polyline.
+- para zero valores, retorna string vazia.
+- para um valor, retorna linha horizontal central.
+- normaliza valores entre min e max.
+
+6.11. src/lib/tags.ts
+---------------------
+
+resolveTagIds(formData, organizationId):
+- le todos os campos tagIds do FormData.
+- filtra valores vazios.
+- consulta o banco para manter apenas tags da mesma organizacao.
+- previne forjar tag de outro tenant.
+- retorna ids autorizados.
+
+6.12. src/lib/tenant.ts
+-----------------------
+
+getTenantContext():
+- exige sessao com requireSession.
+- retorna organizationId, userId e role.
+- e a fronteira central de isolamento multi-tenant.
+
+TenantContext:
+- tipo retornado por getTenantContext.
+
+6.13. src/lib/ui.ts
+-------------------
+
+stageAccent(probability):
+- converte probabilidade em cor HSL.
+- probabilidades baixas ficam mais claras.
+- probabilidades altas ficam mais escuras.
+
+stageSoftBg(probability):
+- cria fundo suave usando stageAccent.
+
+initials(name):
+- extrai iniciais de um nome.
+- se nao houver nome, retorna ?.
+- com uma palavra, usa ate duas letras.
+- com varias palavras, usa primeira e ultima inicial.
+
+avatarColor(seed):
+- gera cor deterministica a partir de uma string.
+- garante que o mesmo nome sempre tenha a mesma cor.
+
+6.14. src/lib/utils.ts
+----------------------
+
+cn(...inputs):
+- combina classes com clsx.
+- resolve conflitos de Tailwind com tailwind-merge.
+
+6.15. src/lib/validation.ts
+---------------------------
+
+registerSchema:
+- valida cadastro de empresa.
+- campos: orgName, name, email e password.
+
+loginSchema:
+- valida login.
+- campos: email e password.
+
+contactSchema:
+- valida contato.
+- campos: firstName, lastName, email, phone e source.
+
+companySchema:
+- valida empresa cliente.
+- campos: name, domain, phone e industry.
+
+isGroupedNumber(value, separator):
+- funcao interna.
+- identifica numeros com separador de milhar em grupos de tres.
+- usada no parser de moeda.
+
+normalizeCurrencyInput(value):
+- funcao interna.
+- remove espacos e caracteres irrelevantes.
+- entende virgula e ponto como separadores conforme contexto.
+- normaliza valor para formato numerico com ponto decimal.
+- retorna null quando o valor e invalido.
+
+parseCurrencyInput(value):
+- aceita number ou string.
+- converte moeda digitada em numero.
+- aceita 10.000, 10.000,50, 10000,50, 10000.50 e R$ 10.000,00.
+- retorna NaN quando invalido.
+- retorna 0 para string vazia.
+
+dealSchema:
+- valida negocio.
+- campos: title, value e currency.
+- value usa parseCurrencyInput.
+- valor minimo 0.
+- valor maximo 1.000.000.000.
+- moedas aceitas: BRL, USD e EUR.
+
+taskSchema:
+- valida tarefa.
+- campos: title e description.
+
+tagSchema:
+- valida tag.
+- campos: name e color.
+- color deve ser hexadecimal #RRGGBB.
+
+inviteSchema:
+- valida convite.
+- campos: email e role.
+- roles aceitos: ADMIN, MANAGER e SALES.
+
+acceptInviteSchema:
+- valida aceite de convite.
+- campos: name e password.
+
+optionalField(data, key):
+- le campo FormData.
+- retorna string trimmed.
+- retorna undefined quando vazio ou ausente.
+
+slugify(input):
+- remove acentos.
+- converte para minusculas.
+- troca caracteres nao alfanumericos por hifen.
+- limita a 40 caracteres.
+- retorna org se o resultado ficar vazio.
+
+RegisterInput, LoginInput, ContactInput, CompanyInput, DealInput, TaskInput:
+- tipos inferidos dos schemas Zod.
+
+6.16. src/proxy.ts
+------------------
+
+proxy(request):
+- roda antes de rotas configuradas no matcher.
+- verifica cookie de sessao.
+- redireciona usuario logado de /login ou /register para /dashboard.
+- redireciona usuario sem sessao de rota protegida para /login.
+- preserva rota original no parametro next.
+
+config:
+- define matcher do proxy.
+- cobre /dashboard/:path*, /login e /register.
+
+
+7. COMPONENTES COMPARTILHADOS
+=============================
+
+7.1. src/components/activity-timeline.tsx
+-----------------------------------------
+
+StageChangeLine({ metadata, stageNames }):
+- componente interno.
+- mostra texto "Moveu de X para Y" com nomes dos stages.
+- usa metadata fromStageId e toStageId.
+
+ActivityTimeline({ activities, stageNames, dealId, contactId }):
+- renderiza secao de timeline.
+- monta opcoes de atividades manuais.
+- inclui AddActivity.
+- renderiza lista de atividades.
+- mostra icones por ActivityType.
+- permite excluir atividades manuais.
+- renderiza atividades STAGE_CHANGE com StageChangeLine.
+
+TimelineActivity:
+- tipo de atividade recebido pela timeline.
+
+7.2. src/components/add-activity.tsx
+------------------------------------
+
+AddActivity({ dealId, contactId, types }):
+- formulario client para criar atividade manual.
+- usa createActivity como Server Action.
+- limpa formulario quando state.ok e true.
+- envia dealId ou contactId como alvo da timeline.
+
+7.3. src/components/app-sidebar.tsx
+-----------------------------------
+
+Brand():
+- componente interno.
+- renderiza marca Wave no sidebar.
+
+NavList({ onNavigate }):
+- componente interno.
+- renderiza links principais.
+- usa usePathname para marcar rota ativa.
+- chama onNavigate em navegacao mobile para fechar drawer.
+
+Footer({ user }):
+- componente interno.
+- mostra avatar do usuario, nome, cargo, ThemeToggle e LogoutButton.
+
+AppSidebar({ user }):
+- sidebar responsivo.
+- no desktop, mostra navegacao fixa.
+- no mobile, mostra top bar e drawer.
+- controla estado open do drawer.
+
+7.4. src/components/auth-shell.tsx
+----------------------------------
+
+BrandMark({ size }):
+- componente interno.
+- renderiza icone Wave em chip visual.
+- tem variantes sm e lg.
+
+AuthShell({ headline, subhead, proof, children }):
+- layout visual das telas publicas de auth.
+- exibe painel de marca em desktop.
+- exibe FlowLines e PipelineSnapshot.
+- em mobile, mostra faixa superior de marca.
+- usa Framer Motion respeitando reduced motion.
+
+7.5. src/components/empty-state.tsx
+-----------------------------------
+
+EmptyState({ icon, title, description, action, tone, compact, className }):
+- componente generico de estado vazio.
+- recebe icone Phosphor.
+- aplica tons primary, won, lost, overdue ou neutral.
+- pode ser compacto.
+- pode renderizar acao.
+
+7.6. src/components/entity-avatar.tsx
+-------------------------------------
+
+EntityAvatar({ name, size, ringColor, className }):
+- renderiza avatar textual com iniciais.
+- cor vem de avatarColor.
+- aceita sm, md e lg.
+- pode exibir anel colorido por ringColor.
+
+7.7. src/components/flow-lines.tsx
+----------------------------------
+
+FlowLines({ className }):
+- renderiza SVG decorativo animado.
+- usa linhas definidas em LINES.
+- animacao depende da classe flow-line em globals.css.
+
+7.8. src/components/logout-button.tsx
+-------------------------------------
+
+LogoutButton():
+- botao client.
+- envia POST para /api/auth/logout.
+- redireciona para /login.
+- chama router.refresh.
+- controla estado loading.
+
+onClick():
+- funcao interna do componente.
+- executa logout e navegacao.
+
+7.9. src/components/nav-link.tsx
+--------------------------------
+
+NavLink({ href, children }):
+- Link com estado ativo baseado no pathname.
+- usado como helper de navegacao simples.
+
+7.10. src/components/page-header.tsx
+------------------------------------
+
+PageHeader({ title, subtitle, action }):
+- cabecalho padrao de paginas internas.
+- renderiza titulo, subtitulo opcional e acao opcional.
+
+7.11. src/components/pipeline-snapshot.tsx
+------------------------------------------
+
+PipelineSnapshot():
+- mini board estatico usado no AuthShell.
+- mostra colunas de exemplo com probabilidade e cards.
+- usa stageAccent para cor por probabilidade.
+
+7.12. src/components/reveal.tsx
+-------------------------------
+
+Reveal({ index, className, children }):
+- wrapper animado com Framer Motion.
+- aplica fade-in com atraso baseado no index.
+- respeita reduced motion.
+
+7.13. src/components/stage-progress.tsx
+---------------------------------------
+
+StageProgress({ stages, currentStageId, probability }):
+- mostra progresso horizontal dos estagios ate o stage atual.
+- colore os segmentos concluidos com stageAccent(probability).
+- mostra nome do stage atual e porcentagem.
+
+7.14. src/components/stat-card.tsx
+----------------------------------
+
+StatCard({ label, value, hint, accent, icon, tone, sparkline, className }):
+- card de estatistica.
+- pode mostrar icone.
+- pode mostrar sparkline com buildSparklinePoints.
+- pode destacar valor com accent.
+- tons: primary, won, lost, overdue e neutral.
+
+7.15. src/components/status-badge.tsx
+-------------------------------------
+
+StatusBadge({ tone, children, className }):
+- chip de status com estilo por tone.
+
+dealStatusBadge(status):
+- converte DealStatus string em tone e label.
+- WON vira Ganho.
+- LOST vira Perdido.
+- demais valores viram Aberto.
+
+taskStatusBadge(status):
+- converte TaskStatus string em tone e label.
+- DONE vira Concluida.
+- CANCELLED vira Cancelada.
+- demais valores viram Pendente.
+
+7.16. src/components/tag-chip.tsx
+---------------------------------
+
+TagChip({ name, color }):
+- exibe tag com ponto colorido.
+- usa cor informada ou var(--muted-foreground).
+
+7.17. src/components/tag-picker.tsx
+-----------------------------------
+
+TagPicker({ tags, selectedIds }):
+- renderiza checkboxes estilizados para tags.
+- usa name tagIds para Server Actions lerem getAll("tagIds").
+- quando nao existem tags, mostra texto informativo.
+
+7.18. src/components/theme-toggle.tsx
+-------------------------------------
+
+subscribe(callback):
+- funcao interna.
+- observa mudancas de class no documentElement via MutationObserver.
+- usada por useSyncExternalStore.
+
+ThemeToggle({ className }):
+- botao de tema claro/escuro.
+- le estado real da classe .dark no html.
+- alterna classe .dark.
+- persiste escolha em localStorage.
+
+toggle():
+- funcao interna do componente.
+- inverte tema e grava localStorage.
+
+7.19. src/components/wave-mark.tsx
+----------------------------------
+
+WaveMark({ size }):
+- renderiza logomarca SVG do Wave.
+- tamanho padrao 16.
+
+
+8. COMPONENTES UI BASE
+======================
+
+8.1. src/components/ui/button.tsx
+---------------------------------
+
+buttonVariants:
+- configuracao cva das variantes e tamanhos de botao.
+- variantes: default, outline, secondary, ghost, destructive e link.
+- tamanhos: default, xs, sm, lg, icon, icon-xs, icon-sm e icon-lg.
+
+Button({ className, variant, size, ...props }):
+- wrapper de @base-ui/react/button.
+- aplica buttonVariants e cn.
+
+8.2. src/components/ui/card.tsx
+-------------------------------
+
+Card({ className, size, ...props }):
+- container visual de card.
+- aceita size default ou sm.
+
+CardHeader({ className, ...props }):
+- area superior do card.
+
+CardTitle({ className, ...props }):
+- titulo do card.
+
+CardDescription({ className, ...props }):
+- descricao secundaria do card.
+
+CardAction({ className, ...props }):
+- area lateral para acao no header.
+
+CardContent({ className, ...props }):
+- conteudo principal do card.
+
+CardFooter({ className, ...props }):
+- rodape do card.
+
+8.3. src/components/ui/input-with-icon.tsx
+------------------------------------------
+
+InputWithIcon({ icon, className, ...props }):
+- envolve Input com icone absoluto a esquerda.
+- adiciona padding esquerdo.
+
+8.4. src/components/ui/input.tsx
+--------------------------------
+
+Input({ className, type, ...props }):
+- wrapper de @base-ui/react/input.
+- aplica estilo padrao de input.
+
+8.5. src/components/ui/label.tsx
+--------------------------------
+
+Label({ className, ...props }):
+- label estilizado.
+- client component.
+
+8.6. src/components/ui/table.tsx
+--------------------------------
+
+Table({ className, ...props }):
+- wrapper de table dentro de container com overflow horizontal.
+
+TableHeader({ className, ...props }):
+- thead estilizado.
+
+TableBody({ className, ...props }):
+- tbody estilizado.
+
+TableFooter({ className, ...props }):
+- tfoot estilizado.
+
+TableRow({ className, ...props }):
+- tr com hover e borda.
+
+TableHead({ className, ...props }):
+- th estilizado.
+
+TableCell({ className, ...props }):
+- td estilizado.
+
+TableCaption({ className, ...props }):
+- caption estilizado.
+
+8.7. src/components/ui/textarea.tsx
+-----------------------------------
+
+Textarea({ className, ...props }):
+- textarea estilizado.
+
+
+9. ROTAS, PAGINAS E SERVER ACTIONS
+==================================
+
+9.1. src/app/layout.tsx
+-----------------------
+
+RootLayout({ children }):
+- layout raiz.
+- aplica fontes Outfit e IBM Plex Mono.
+- injeta script de tema antes do paint.
+- define html lang pt-BR.
+
+metadata:
+- title Wave CRM.
+- description do CRM.
+
+themeScript:
+- script inline que aplica classe .dark antes da hidratacao.
+
+9.2. src/app/page.tsx
+---------------------
+
+Home():
+- le sessao atual.
+- redireciona para /dashboard se autenticado.
+- redireciona para /login se nao autenticado.
+
+9.3. src/app/(auth)/layout.tsx
+------------------------------
+
+AuthLayout({ children }):
+- envolve rotas de login e registro com AuthShell.
+- define headline e subhead padrao.
+
+9.4. src/app/(auth)/login/page.tsx
+----------------------------------
+
+LoginPage({ searchParams }):
+- le searchParams.next.
+- renderiza LoginForm com destino apos login.
+- default next e /dashboard.
+
+9.5. src/app/(auth)/login/login-form.tsx
+----------------------------------------
+
+LoginForm({ next }):
+- formulario client de login.
+- controla error, loading e showPassword.
+- chama onSubmit ao enviar.
+
+onSubmit(e):
+- previne submit padrao.
+- envia POST JSON para /api/auth/login.
+- em sucesso, faz router.push(next) e refresh.
+- em erro, mostra mensagem.
+
+9.6. src/app/(auth)/register/page.tsx
+-------------------------------------
+
+RegisterPage():
+- formulario client para criar empresa.
+- controla error, loading e showPassword.
+- chama onSubmit ao enviar.
+
+onSubmit(e):
+- envia orgName, name, email e password para /api/auth/register.
+- em sucesso, navega para /dashboard.
+- em erro, mostra mensagem.
+
+9.7. src/app/api/auth/login/route.ts
+------------------------------------
+
+POST(request):
+- valida JSON com loginSchema.
+- busca usuario por email.
+- confere senha com verifyPassword.
+- em credenciais invalidas, retorna 401.
+- em sucesso, grava sessao e retorna { ok: true }.
+
+9.8. src/app/api/auth/logout/route.ts
+-------------------------------------
+
+POST():
+- limpa cookie de sessao.
+- retorna { ok: true }.
+
+9.9. src/app/api/auth/register/route.ts
+---------------------------------------
+
+POST(request):
+- valida JSON com registerSchema.
+- bloqueia email ja existente.
+- gera slug unico para Organization.
+- cria hash de senha.
+- em transacao, cria Organization, Pipeline padrao e User OWNER.
+- grava sessao.
+- retorna { ok: true }.
+
+9.10. src/app/(app)/layout.tsx
+------------------------------
+
+AppLayout({ children }):
+- exige sessao.
+- renderiza AppSidebar com nome e cargo.
+- aplica estrutura da area autenticada.
+
+9.11. src/app/(app)/loading.tsx
+-------------------------------
+
+Loading():
+- tela de loading da area app.
+- mostra WaveMark animado e texto Carregando.
+
+9.12. src/app/(app)/template.tsx
+--------------------------------
+
+AppTemplate({ children }):
+- client component remontado em cada navegacao.
+- aplica transicao suave de opacidade.
+- respeita reduced motion.
+
+9.13. src/app/(app)/dashboard/page.tsx
+--------------------------------------
+
+DashboardPage():
+- exige sessao.
+- busca organizacao, estagios, contagens, negocios recentes e tarefas proximas.
+- busca probabilidades dinamicas dos estagios.
+- calcula forecast ponderado dos negocios abertos.
+- renderiza cards, atalhos, negocios recentes e proximas tarefas.
+
+9.14. src/app/(app)/reports/page.tsx
+------------------------------------
+
+ReportsPage():
+- busca pipeline default.
+- calcula janela de seis meses.
+- busca estagios, agregados de ganhos e perdas e deals ganhos recentes.
+- agrupa receita ganha por mes.
+- busca probabilidades dinamicas.
+- monta rows de forecast por stage.
+- calcula openCount, openTotal, forecast, wonTotal, lostTotal e winRate.
+- renderiza relatorios.
+
+9.15. src/app/(app)/activities/actions.ts
+-----------------------------------------
+
+resolveTarget(formData, organizationId):
+- funcao interna.
+- valida se FormData aponta para exatamente um alvo: deal ou contact.
+- confirma que o alvo pertence a organizationId.
+- retorna ids e path para revalidacao.
+
+createActivity(_prev, formData):
+- cria atividade manual.
+- valida tipo contra MANUAL_ACTIVITY_TYPES.
+- exige body.
+- resolve alvo.
+- grava Activity com userId e organizationId.
+- revalida pagina do alvo.
+- retorna { ok: true }.
+
+deleteActivity(formData):
+- resolve alvo.
+- apaga somente atividade manual do tenant.
+- mantem atividades de sistema.
+- revalida pagina do alvo.
+
+9.16. src/app/(app)/companies/actions.ts
+----------------------------------------
+
+parseCompanyForm(formData):
+- funcao interna.
+- transforma FormData em entrada validada por companySchema.
+
+createCompany(_prev, formData):
+- cria empresa no tenant atual.
+- revalida /companies.
+- redireciona para /companies.
+
+updateCompany(_prev, formData):
+- valida dados.
+- atualiza empresa via updateMany escopado por id e organizationId.
+- retorna erro se nenhuma empresa for afetada.
+- revalida e redireciona.
+
+deleteCompany(formData):
+- exclui empresa escopada por tenant.
+- revalida /companies e /contacts.
+- redireciona para /companies.
+
+9.17. src/app/(app)/companies/company-form.tsx
+----------------------------------------------
+
+CompanyForm({ action, companyId, defaultValues, submitLabel }):
+- formulario client para criar ou editar empresa.
+- usa useActionState.
+- envia id oculto quando companyId existe.
+- mostra erro da Server Action.
+
+9.18. src/app/(app)/companies/page.tsx
+--------------------------------------
+
+CompaniesPage():
+- lista empresas do tenant.
+- ordena por nome.
+- mostra dominio, setor e quantidade de contatos.
+- mostra estado vazio.
+- linka para criacao e edicao.
+
+9.19. src/app/(app)/companies/new/page.tsx
+------------------------------------------
+
+NewCompanyPage():
+- renderiza CompanyForm com createCompany.
+
+9.20. src/app/(app)/companies/[id]/page.tsx
+-------------------------------------------
+
+EditCompanyPage({ params }):
+- carrega empresa por id e organizationId.
+- chama notFound se nao existir.
+- renderiza CompanyForm com updateCompany.
+- inclui formulario de deleteCompany.
+
+9.21. src/app/(app)/contacts/actions.ts
+---------------------------------------
+
+parseContactForm(formData):
+- funcao interna.
+- valida campos do contato com contactSchema.
+
+resolveCompanyId(formData, organizationId):
+- funcao interna.
+- valida empresa opcional.
+- retorna companyId null quando vazio.
+- retorna erro se empresa nao pertence ao tenant.
+
+createContact(_prev, formData):
+- valida contato.
+- valida empresa opcional.
+- resolve tags do tenant.
+- cria contato com ownerId do usuario atual.
+- conecta tags.
+- revalida e redireciona.
+
+updateContact(_prev, formData):
+- valida contato.
+- valida empresa e tags.
+- confirma ownership do contato.
+- atualiza contato e substitui tags.
+- revalida e redireciona.
+
+deleteContact(formData):
+- exclui contato escopado por tenant.
+- revalida e redireciona.
+
+9.22. src/app/(app)/contacts/contact-form.tsx
+---------------------------------------------
+
+ContactForm({ action, contactId, defaultValues, companies, tags, selectedTagIds, submitLabel }):
+- formulario client de contato.
+- permite selecionar empresa.
+- permite selecionar tags via TagPicker.
+- mostra erro da Server Action.
+
+9.23. src/app/(app)/contacts/page.tsx
+-------------------------------------
+
+ContactsPage():
+- lista contatos do tenant.
+- inclui empresa, email, telefone, origem e tags.
+- mostra estado vazio.
+- linka para criacao e edicao.
+
+9.24. src/app/(app)/contacts/new/page.tsx
+-----------------------------------------
+
+NewContactPage():
+- busca empresas e tags do tenant.
+- renderiza ContactForm com createContact.
+
+9.25. src/app/(app)/contacts/[id]/page.tsx
+------------------------------------------
+
+EditContactPage({ params }):
+- busca contato, empresas, tags e atividades.
+- protege por organizationId.
+- renderiza ContactForm com updateContact.
+- renderiza deleteContact.
+- renderiza ActivityTimeline do contato.
+
+9.26. src/app/(app)/deals/actions.ts
+------------------------------------
+
+belongsToOrg(model, id, organizationId):
+- funcao interna.
+- verifica se stage, contact, company ou pipeline pertence ao tenant.
+
+parseExpectedCloseDate(formData):
+- funcao interna.
+- le expectedCloseDate opcional.
+- retorna Date ou null.
+- retorna erro se data for invalida.
+
+buildDealData(formData, organizationId):
+- funcao interna.
+- valida title, value e currency com dealSchema.
+- valida stage obrigatorio.
+- valida contact opcional.
+- valida company opcional.
+- valida data de fechamento esperada.
+- retorna objeto data compartilhado por create e update.
+
+createDeal(_prev, formData):
+- resolve pipeline do campo oculto ou cria default.
+- usa buildDealData.
+- resolve tags do tenant.
+- cria Deal com Prisma.Decimal.
+- conecta tags.
+- revalida /deals e redireciona.
+
+updateDeal(_prev, formData):
+- usa buildDealData.
+- confirma ownership do deal.
+- atualiza deal.
+- substitui tags.
+- revalida e redireciona.
+
+moveDeal(dealId, toStageId):
+- valida deal e stage dentro do tenant.
+- se stage ja e o atual, nao altera.
+- em transacao, atualiza stageId e cria Activity STAGE_CHANGE.
+- revalida /deals.
+- retorna erro ou null.
+
+setDealStatus(formData):
+- altera status para OPEN, WON ou LOST.
+- WON define wonAt.
+- LOST define lostAt e lostReason opcional.
+- OPEN limpa wonAt, lostAt e lostReason.
+- revalida /deals e redireciona.
+
+deleteDeal(formData):
+- exclui negocio escopado por tenant.
+- revalida /deals e redireciona.
+
+9.27. src/app/(app)/deals/board.tsx
+-----------------------------------
+
+Board({ columns }):
+- board Kanban client.
+- controla colunas locais, dragId e overCol.
+- permite arrastar deal entre colunas.
+- faz atualizacao otimista.
+- chama moveDeal.
+- reverte estado se moveDeal retornar erro.
+- chama router.refresh.
+- calcula total e ponderado por coluna.
+
+columnOf(dealId):
+- funcao interna.
+- encontra coluna atual de um deal no estado local.
+
+handleDrop(targetColId):
+- funcao interna async.
+- executa drop de card.
+- evita drop invalido ou na mesma coluna.
+- move card localmente.
+- chama Server Action moveDeal.
+
+weighted(c):
+- funcao interna.
+- calcula soma dos valores da coluna multiplicada por probability / 100.
+
+9.28. src/app/(app)/deals/deal-form.tsx
+---------------------------------------
+
+DealForm({ action, dealId, pipelineId, defaultValues, stages, contacts, companies, tags, selectedTagIds, submitLabel }):
+- formulario client de negocio.
+- usa useActionState.
+- envia id e pipelineId ocultos quando existem.
+- aceita valor como texto decimal em pt-BR.
+- permite selecionar moeda, estagio, contato, empresa e tags.
+
+9.29. src/app/(app)/deals/page.tsx
+----------------------------------
+
+DealsPage():
+- busca pipeline default.
+- busca estagios e deals por stage.
+- busca probabilidades dinamicas.
+- converte Decimal para number.
+- monta columns para Board.
+
+9.30. src/app/(app)/deals/new/page.tsx
+--------------------------------------
+
+NewDealPage():
+- busca pipeline default.
+- busca stages, contacts, companies e tags.
+- renderiza DealForm com createDeal.
+
+9.31. src/app/(app)/deals/[id]/page.tsx
+---------------------------------------
+
+EditDealPage({ params }):
+- busca deal por id e tenant.
+- busca stages, contacts, companies, tags e activities.
+- calcula probabilidade dinamica do stage atual.
+- renderiza DealForm com updateDeal.
+- renderiza controles de status.
+- renderiza deleteDeal.
+- renderiza ActivityTimeline do negocio.
+
+9.32. src/app/(app)/tags/actions.ts
+-----------------------------------
+
+isUniqueViolation(e):
+- funcao interna.
+- identifica erro Prisma P2002 de unique constraint.
+
+parseTagForm(formData):
+- funcao interna.
+- valida name e color com tagSchema.
+
+createTag(_prev, formData):
+- cria tag no tenant.
+- trata nome duplicado com mensagem amigavel.
+- revalida e redireciona.
+
+updateTag(_prev, formData):
+- confirma ownership da tag.
+- atualiza name e color.
+- trata nome duplicado.
+- revalida e redireciona.
+
+deleteTag(formData):
+- exclui tag escopada por tenant.
+- contatos e negocios permanecem.
+- revalida e redireciona.
+
+9.33. src/app/(app)/tags/tag-form.tsx
+-------------------------------------
+
+TagForm({ action, tagId, defaultValues, submitLabel }):
+- formulario client para tag.
+- usa input color.
+- mostra erro da Server Action.
+
+9.34. src/app/(app)/tags/page.tsx
+---------------------------------
+
+TagsPage():
+- lista tags do tenant.
+- mostra contagem de contatos e negocios por tag.
+- mostra estado vazio.
+- linka para criacao e edicao.
+
+9.35. src/app/(app)/tags/new/page.tsx
+-------------------------------------
+
+NewTagPage():
+- renderiza TagForm com createTag.
+
+9.36. src/app/(app)/tags/[id]/page.tsx
+--------------------------------------
+
+EditTagPage({ params }):
+- busca tag por id e tenant.
+- renderiza TagForm com updateTag.
+- inclui deleteTag.
+
+9.37. src/app/(app)/tasks/actions.ts
+------------------------------------
+
+relationBelongsToOrg(model, id, organizationId):
+- funcao interna.
+- verifica se contact ou deal pertence ao tenant.
+
+buildTaskData(formData, organizationId):
+- funcao interna.
+- valida title e description com taskSchema.
+- valida dueDate opcional.
+- valida contactId opcional.
+- valida dealId opcional.
+- retorna dados compartilhados por create e update.
+
+createTask(_prev, formData):
+- cria tarefa no tenant.
+- define ownerId como usuario atual.
+- revalida e redireciona.
+
+updateTask(_prev, formData):
+- atualiza tarefa via updateMany escopado por tenant.
+- retorna erro se nao encontrar.
+- revalida e redireciona.
+
+setTaskStatus(formData):
+- altera status da tarefa.
+- se status e DONE, define completedAt.
+- se DONE e tarefa tem deal ou contact, cria Activity TASK_DONE.
+- se reabrir ou cancelar, limpa completedAt.
+- revalida /tasks e timelines relacionadas.
+- redireciona para /tasks.
+
+deleteTask(formData):
+- exclui tarefa escopada por tenant.
+- revalida e redireciona.
+
+9.38. src/app/(app)/tasks/task-form.tsx
+---------------------------------------
+
+TaskForm({ action, taskId, defaultValues, contacts, deals, submitLabel }):
+- formulario client de tarefa.
+- permite descricao, vencimento, negocio e contato.
+- mostra erro da Server Action.
+
+9.39. src/app/(app)/tasks/page.tsx
+----------------------------------
+
+TasksPage():
+- lista tarefas do tenant.
+- ordena por status e vencimento.
+- detecta tarefas atrasadas.
+- mostra responsavel, vinculo e status.
+- permite concluir tarefa diretamente na lista.
+
+9.40. src/app/(app)/tasks/new/page.tsx
+--------------------------------------
+
+NewTaskPage():
+- busca contatos e deals do tenant.
+- renderiza TaskForm com createTask.
+
+9.41. src/app/(app)/tasks/[id]/page.tsx
+---------------------------------------
+
+EditTaskPage({ params }):
+- busca tarefa, contatos e deals.
+- renderiza TaskForm com updateTask.
+- mostra status atual.
+- permite concluir, reabrir ou cancelar.
+- inclui deleteTask.
+
+9.42. src/app/(app)/team/actions.ts
+-----------------------------------
+
+INVITE_TTL_DAYS:
+- constante interna.
+- define expiracao de convite em 7 dias.
+
+createInvitation(_prev, formData):
+- exige role OWNER ou ADMIN.
+- valida email e role com inviteSchema.
+- bloqueia email ja usado por usuario existente.
+- verifica seatLimit considerando usuarios e convites pendentes.
+- gera token base64url.
+- cria ou atualiza convite com upsert.
+- revalida /team.
+- retorna ok ou erro.
+
+revokeInvitation(formData):
+- exige role OWNER ou ADMIN.
+- muda convite PENDING para REVOKED.
+- revalida /team.
+
+9.43. src/app/(app)/team/invite-form.tsx
+----------------------------------------
+
+InviteForm({ roles }):
+- formulario client de convite.
+- usa createInvitation como Server Action.
+- limpa formulario em sucesso.
+- mostra erro ou mensagem de sucesso.
+
+9.44. src/app/(app)/team/invite-link.tsx
+----------------------------------------
+
+InviteLink({ token }):
+- botao client para copiar URL /invite/[token].
+- usa navigator.clipboard.
+- mostra "Copiado!" temporariamente.
+
+copy():
+- funcao interna.
+- monta URL absoluta com window.location.origin.
+- grava no clipboard.
+- em falha, nao interrompe a UI.
+
+9.45. src/app/(app)/team/page.tsx
+---------------------------------
+
+TeamPage():
+- carrega organizacao, membros e convites pendentes quando permitido.
+- calcula se usuario pode gerenciar equipe.
+- renderiza InviteForm para OWNER e ADMIN.
+- renderiza tabela de membros.
+- renderiza convites pendentes com InviteLink e revokeInvitation.
+
+9.46. src/app/invite/actions.ts
+-------------------------------
+
+acceptInvitation(_prev, formData):
+- valida token, name e password.
+- busca convite.
+- bloqueia convite invalido, indisponivel ou expirado.
+- marca convite expirado se passou da data.
+- bloqueia email ja existente.
+- verifica seatLimit da organizacao.
+- cria hash da senha.
+- em transacao, cria usuario com role do convite e marca convite como ACCEPTED.
+- grava sessao.
+- redireciona para /dashboard.
+
+9.47. src/app/invite/[token]/accept-form.tsx
+--------------------------------------------
+
+AcceptForm({ token, email }):
+- formulario client para aceitar convite.
+- mostra email desabilitado.
+- coleta nome e senha.
+- permite mostrar ou ocultar senha.
+- usa acceptInvitation como Server Action.
+
+9.48. src/app/invite/[token]/page.tsx
+-------------------------------------
+
+Notice({ title, message }):
+- componente interno.
+- mostra estado de convite invalido, indisponivel ou expirado.
+- inclui link para login.
+
+InvitePage({ params }):
+- busca convite por token.
+- valida existencia, status PENDING e expiracao.
+- renderiza Notice em casos invalidos.
+- renderiza AcceptForm em convite valido.
+
+
+10. SEED E CONFIGURACOES
+========================
+
+10.1. prisma/seed.ts
+--------------------
+
+DEMO:
+- dados fixos do ambiente demo.
+- orgName, orgSlug, ownerName, ownerEmail e ownerPassword.
+
+main():
+- cria ou reaproveita Organization acme.
+- cria ou reaproveita usuario owner@acme.test.
+- cria pipeline default se a org ainda nao tiver.
+- imprime credenciais de seed.
+
+Fluxo final:
+- main() conecta, executa e desconecta Prisma.
+- em erro, imprime erro, desconecta e finaliza processo com exit 1.
+
+10.2. package.json
+------------------
+
+Scripts:
+- dev: inicia Next em desenvolvimento.
+- build: build de producao.
+- start: roda build.
+- lint: executa ESLint.
+- db:up: sobe Docker Compose.
+- db:migrate: roda prisma migrate dev.
+- db:seed: roda seed.
+- db:studio: abre Prisma Studio.
+- postinstall: executa prisma generate.
+
+10.3. docker-compose.yml
+------------------------
+
+Servico db:
+- imagem postgres:17-alpine.
+- container wave-crm-db.
+- usuario wave.
+- senha wave.
+- banco wave_crm.
+- porta 5432.
+- volume wave_crm_pgdata.
+- healthcheck com pg_isready.
+
+10.4. next.config.ts
+--------------------
+
+nextConfig:
+- configuracao Next vazia no momento.
+
+10.5. components.json
+---------------------
+
+Configuracao shadcn:
+- estilo base-nova.
+- rsc true.
+- tsx true.
+- CSS em src/app/globals.css.
+- aliases para components, utils, ui, lib e hooks.
+
+
+11. REGRAS IMPORTANTES PARA DESENVOLVER
+=======================================
+
+11.1. Sempre filtrar por organizationId
+---------------------------------------
+
+O banco nao usa row-level security. A seguranca multi-tenant depende do codigo.
+Qualquer query de dado operacional precisa usar organizationId.
+
+11.2. Nunca confiar em ids enviados pelo form
+---------------------------------------------
+
+Ids de contact, company, deal, stage, pipeline e tag precisam ser conferidos
+contra organizationId antes de gravar relacoes.
+
+11.3. Senha nunca deve ir para Edge
+-----------------------------------
+
+src/lib/auth.ts usa bcryptjs e e Node-only.
+Middleware/proxy deve importar apenas session-token.ts.
+
+11.4. Tags precisam ser resolvidas pelo tenant
+----------------------------------------------
+
+Sempre use resolveTagIds ao processar tagIds de FormData.
+
+11.5. Valores monetarios
+------------------------
+
+Deal.value e Decimal(12,2).
+Use parseCurrencyInput para entrada textual.
+Use formatCurrency para exibicao.
+Use formatCurrencyInput para input editavel.
+
+11.6. Forecast
+--------------
+
+Use getDynamicStageProbabilities para telas que exibem probabilidade real ou
+forecast. Nao use diretamente Stage.probability quando a intencao for forecast
+dinamico.
+
+11.7. Atividades de sistema
+---------------------------
+
+STAGE_CHANGE deve ser criado ao mover negocio.
+TASK_DONE deve ser criado ao concluir tarefa vinculada.
+Atividades de sistema nao devem ser excluidas pela UI comum.
+
+11.8. Convites
+--------------
+
+Role do convidado vem sempre do convite.
+O formulario de aceite nunca deve permitir escolher role.
+
+
+12. FLUXOS DE DADOS RESUMIDOS
+=============================
+
+12.1. Criar negocio
+-------------------
+
+/deals/new
+-> NewDealPage busca stages, contatos, empresas e tags
+-> DealForm envia FormData
+-> createDeal valida dados
+-> buildDealData valida relacoes
+-> resolveTagIds filtra tags
+-> Prisma cria Deal
+-> revalidatePath("/deals")
+-> redirect("/deals")
+
+12.2. Mover negocio no board
+----------------------------
+
+Board handleDrop
+-> atualizacao otimista local
+-> moveDeal(dealId, toStageId)
+-> valida deal e stage
+-> transacao atualiza stageId e cria STAGE_CHANGE
+-> revalidatePath("/deals")
+-> router.refresh()
+
+12.3. Calcular forecast
+-----------------------
+
+Pagina busca stages e deals abertos
+-> getDynamicStageProbabilities busca historico fechado
+-> calculateStageProbabilities calcula porcentagem por stage
+-> tela multiplica total aberto do stage por probability / 100
+-> soma resultados
+
+12.4. Criar atividade manual
+----------------------------
+
+ActivityTimeline
+-> AddActivity
+-> createActivity
+-> resolveTarget
+-> valida tipo manual
+-> cria Activity
+-> revalida pagina do alvo
+
+12.5. Concluir tarefa
+---------------------
+
+TasksPage ou EditTaskPage
+-> setTaskStatus com status DONE
+-> atualiza Task
+-> se houver dealId ou contactId, cria Activity TASK_DONE
+-> revalida /tasks e pagina do alvo
+-> redirect("/tasks")
+
+12.6. Criar convite
+-------------------
+
+TeamPage
+-> InviteForm
+-> createInvitation
+-> valida permissao OWNER ou ADMIN
+-> valida email e role
+-> verifica usuario existente
+-> verifica limite de assentos
+-> gera token
+-> upsert Invitation
+-> revalidatePath("/team")
+
+12.7. Aceitar convite
+---------------------
+
+/invite/[token]
+-> InvitePage valida convite
+-> AcceptForm envia token, nome e senha
+-> acceptInvitation valida dados e convite
+-> cria usuario com role do convite
+-> marca convite como ACCEPTED
+-> cria sessao
+-> redirect("/dashboard")
+
+
+13. ROTAS PRINCIPAIS
+====================
+
+Publicas:
+- /login
+- /register
+- /invite/[token]
+
+Autenticadas:
+- /dashboard
+- /reports
+- /deals
+- /deals/new
+- /deals/[id]
+- /contacts
+- /contacts/new
+- /contacts/[id]
+- /companies
+- /companies/new
+- /companies/[id]
+- /tasks
+- /tasks/new
+- /tasks/[id]
+- /tags
+- /tags/new
+- /tags/[id]
+- /team
+
+APIs:
+- POST /api/auth/login
+- POST /api/auth/logout
+- POST /api/auth/register
+
+
+14. PONTOS DE ATENCAO
+=====================
+
+14.1. Proxy protege explicitamente apenas /dashboard
+----------------------------------------------------
+
+O layout autenticado exige sessao para o grupo (app), mas o matcher do proxy
+so lista /dashboard, /login e /register. Se quiser bloquear mais cedo todas as
+rotas internas, expanda PROTECTED_PREFIXES e config.matcher.
+
+14.2. Forecast dinamico depende de historico
+--------------------------------------------
+
+Negocios antigos sem atividades STAGE_CHANGE contam apenas no stage atual.
+Conforme usuarios arrastam cards no board, o historico fica mais fiel.
+
+14.3. Email e unico globalmente
+-------------------------------
+
+O schema usa User.email @unique. Isso impede a mesma pessoa de ter usuarios em
+duas organizacoes com o mesmo email.
+
+14.4. Seat limit padrao
+-----------------------
+
+Organization.seatLimit default e 5. Convites pendentes tambem reservam assento.
+
+14.5. OWNER nao e convidavel
+----------------------------
+
+OWNER e criado apenas no registro inicial da Organization.
+

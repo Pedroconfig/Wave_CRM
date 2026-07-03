@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-07-03T00:00:00.000Z",
+  "title": "Design System: Wave CRM",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Electric Indigo",
+        "canonical": "oklch(52% 0.27 280)",
+        "tonalRamp": ["#160f4d", "#241a6e", "#332591", "#4330b3", "#533afd", "#7c68fd", "#a89dfe", "#d5d1ff"]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(24% 0.05 240)",
+        "tonalRamp": ["#050a11", "#0d253d", "#1a3a5c", "#2c527a", "#48708f", "#7391a8", "#a3bccb", "#d6e3ea"]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Canvas",
+        "canonical": "oklch(97.5% 0.008 240)",
+        "tonalRamp": ["#e2e9f0", "#e8eef4", "#eef2f7", "#f2f6fa", "#f6f9fc", "#f9fbfd", "#fbfdfe", "#ffffff"]
+      },
+      "ruby": {
+        "role": "tertiary",
+        "displayName": "Ruby",
+        "canonical": "oklch(52% 0.22 6)",
+        "tonalRamp": ["#42081c", "#6b0f2c", "#941a3f", "#bc2451", "#ea2261", "#f2557f", "#f893ab", "#fbd0dc"]
+      },
+      "muted-foreground": {
+        "role": "neutral",
+        "displayName": "Ink-Mute",
+        "canonical": "oklch(48% 0.03 255)",
+        "tonalRamp": ["#141920", "#252d38", "#374252", "#485468", "#5a6b85", "#7c8ba0", "#a4b0bf", "#ccd3db"]
+      },
+      "mesh-cream": {
+        "role": "neutral",
+        "displayName": "Mesh Cream",
+        "canonical": "oklch(91% 0.03 80)",
+        "tonalRamp": ["#4a3f26", "#6f5f39", "#96814d", "#bda468", "#f5e9d4", "#f8eede", "#faf2e6", "#fdf9f2"]
+      },
+      "mesh-lavender": {
+        "role": "neutral",
+        "displayName": "Mesh Lavender",
+        "canonical": "oklch(79% 0.08 290)",
+        "tonalRamp": ["#232360", "#333391", "#4747b8", "#7676d4", "#b9b9f9", "#cbcbfa", "#dcdcfc", "#eeeefd"]
+      },
+      "mesh-magenta": {
+        "role": "neutral",
+        "displayName": "Mesh Magenta",
+        "canonical": "oklch(74% 0.19 340)",
+        "tonalRamp": ["#5c0f52", "#8a1a7c", "#b826a5", "#dd4bcb", "#f96bee", "#fa8bf1", "#fbabf5", "#fdd3f9"]
+      },
+      "sidebar": {
+        "role": "neutral",
+        "displayName": "Sidebar Navy",
+        "canonical": "oklch(24% 0.08 285)",
+        "tonalRamp": ["#0a0b28", "#14163e", "#1c1e54", "#2d2f6e", "#42447f", "#5e6198", "#8a8cb8", "#c2c3dd"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Page headings, auth headline — weight 400, tight negative tracking." },
+      "data": { "displayName": "Data", "purpose": "StatCard figures, money/date table cells — IBM Plex Mono via .tabular only, never body text." }
+    },
+    "shadows": [
+      { "name": "resting-card", "value": "0 1px 3px rgba(0,55,112,0.08)", "purpose": "Default card elevation." },
+      { "name": "elevated", "value": "0 8px 24px rgba(0,55,112,0.08), 0 2px 6px rgba(0,55,112,0.04)", "purpose": "Hover state on interactive cards; resting state on auth forms." },
+      { "name": "brand-mark-glow", "value": "0 8px 24px rgba(83,58,253,0.35)", "purpose": "Large BrandMark icon chip on auth screens — the one intentional tinted-indigo shadow." }
+    ],
+    "motion": [
+      { "name": "ease-standard", "value": "ease-out", "purpose": "Entrance/drift transitions (Framer Motion Reveal, AuthShell)." },
+      { "name": "flow-dash", "value": "linear infinite, 6-11s per line", "purpose": "Animated geometric flow-lines on the auth brand panel; pure CSS, respects prefers-reduced-motion via the global rule." }
+    ],
+    "breakpoints": [
+      { "name": "md", "value": "768px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Default CTA — filled indigo pill.",
+      "html": "<button class=\"ds-btn-primary\">Salvar</button>",
+      "css": ".ds-btn-primary { background: #533afd; color: #ffffff; padding: 0 16px; height: 36px; border-radius: 9999px; font-family: Outfit, sans-serif; font-weight: 400; font-size: 16px; border: none; transition: all 0.15s; } .ds-btn-primary:hover { background: color-mix(in oklch, #533afd 80%, transparent); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(83,58,253,0.5); }"
+    },
+    {
+      "name": "Destructive Button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Soft-tint ruby button — never a solid ruby fill.",
+      "html": "<button class=\"ds-btn-destructive\">Excluir</button>",
+      "css": ".ds-btn-destructive { background: rgba(234,34,97,0.1); color: #ea2261; padding: 0 16px; height: 32px; border-radius: 9999px; font-family: Outfit, sans-serif; font-weight: 400; font-size: 14px; border: none; transition: all 0.15s; } .ds-btn-destructive:hover { background: rgba(234,34,97,0.2); } .ds-btn-destructive:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "status-badge-won",
+      "description": "Pill badge — tinted background, matching-tone text and border.",
+      "html": "<span class=\"ds-badge-won\">Ganho</span>",
+      "css": ".ds-badge-won { display: inline-flex; align-items: center; gap: 4px; border-radius: 9999px; border: 1px solid rgba(5,150,105,0.25); padding: 4px 8px; font-family: Outfit, sans-serif; font-size: 10px; font-weight: 400; letter-spacing: 0.1px; color: #059669; background: rgba(5,150,105,0.1); }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card-default",
+      "description": "White surface, hairline border, tinted resting shadow.",
+      "html": "<div class=\"ds-card\"><p class=\"ds-card-title\">Título</p><p class=\"ds-card-body\">Conteúdo do card.</p></div>",
+      "css": ".ds-card { background: #ffffff; border: 1px solid #e3e8ee; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,55,112,0.08); padding: 24px; font-family: Outfit, sans-serif; } .ds-card-title { font-weight: 300; font-size: 20px; line-height: 1.4; letter-spacing: -0.2px; color: #0d253d; margin: 0 0 8px; } .ds-card-body { font-weight: 350; font-size: 15px; color: #0d253d; margin: 0; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Transparent field, cooler hairline border, indigo focus ring.",
+      "html": "<input class=\"ds-input\" type=\"email\" placeholder=\"seu@email.com\" />",
+      "css": ".ds-input { height: 36px; width: 100%; border-radius: 6px; border: 1px solid #a8c3de; background: transparent; padding: 8px 12px; font-family: Outfit, sans-serif; font-weight: 350; font-size: 15px; color: #0d253d; } .ds-input::placeholder { color: #64748d; } .ds-input:focus-visible { outline: none; border-color: #533afd; box-shadow: 0 0 0 3px rgba(83,58,253,0.5); }"
+    },
+    {
+      "name": "Sidebar Nav Item",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Active navigation row on the dark navy sidebar shell.",
+      "html": "<a class=\"ds-nav-item ds-nav-item-active\" href=\"#\"><span class=\"ds-nav-icon\">◆</span>Negócios</a>",
+      "css": ".ds-nav-item { display: flex; align-items: center; gap: 10px; border-radius: 6px; padding: 6px 10px; font-family: Outfit, sans-serif; font-size: 14px; font-weight: 400; color: rgba(231,232,248,0.7); text-decoration: none; } .ds-nav-item-active { background: #2d2f6e; color: #ffffff; } .ds-nav-icon { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 8px; background: rgba(102,94,253,0.2); color: #665efd; font-size: 12px; }"
+    },
+    {
+      "name": "Icon Chip",
+      "kind": "custom",
+      "refersTo": "icon-chip",
+      "description": "Tinted rounded container behind an icon — the signature 'considered icon' treatment used everywhere a bare glyph would otherwise appear.",
+      "html": "<span class=\"ds-icon-chip\">◆</span>",
+      "css": ".ds-icon-chip { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 10px; background: rgba(83,58,253,0.12); color: #533afd; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Depth by Probability",
+    "overview": "Wave CRM is a multi-tenant B2B CRM built on one deliberate visual idea: a deal's probability of closing is rendered as depth of the brand's electric indigo — pale lavender at low probability, deep pressed indigo as a deal nears close. That single signature (stageAccent, src/lib/ui.ts) is reused across the pipeline board, dashboard, reports, avatar priority rings, and the deal-detail stage indicator, rather than being diluted by a new motif per screen. Everything else in the system exists to keep that one idea legible: a calm canvas, white cards with hairline borders, deep-navy 'ink' text, and exactly one accent color used with restraint. The system explicitly rejects the generic AI-generated interface look in any form — blurred multi-stop gradient 'hero mesh' backgrounds, the '3 equal cards + centered everything' layout reflex, window.alert() for errors, and blank/empty cards with no EmptyState.",
+    "keyCharacteristics": [
+      "One accent (indigo) — CTA and link emphasis only, never decoration or body text.",
+      "Probability-as-depth is the one visual idea; it is extended, not duplicated.",
+      "Two type families: Outfit for UI, IBM Plex Mono for data.",
+      "Dark navy sidebar shell, independent of light/dark theme.",
+      "Precise, confident, unfussy — copy names what the user controls, never the backend."
+    ],
+    "rules": [
+      { "name": "The One Accent Rule", "body": "Indigo is the only saturated color used for interactive emphasis. A second 'pop' color is answered with depth (stageAccent), not a second hue.", "section": "colors" },
+      { "name": "The Never-Pure-Black Rule", "body": "Text is #0d253d (ink), not #000000, in both themes.", "section": "colors" },
+      { "name": "The Two-Family Rule", "body": "Outfit stays for UI; IBM Plex Mono is reserved exclusively for the .tabular class.", "section": "typography" },
+      { "name": "The Tinted-Shadow Rule", "body": "Shadows use rgba(0,55,112,...), never flat black.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use indigo for CTAs and link emphasis only — never for body text or as a background fill.",
+      "Do extend stageAccent(probability) when a new surface needs to communicate deal priority.",
+      "Do give every interactive element real hover and active/pressed states.",
+      "Do render form errors inline, in the interface's own plain voice.",
+      "Do show an explicit EmptyState for every empty list or board column.",
+      "Do honor prefers-reduced-motion for every animation, CSS or JS-driven.",
+      "Do use tinted, hue-matched shadows, never flat black shadows."
+    ],
+    "donts": [
+      "Don't produce anything that reads as generically AI-generated.",
+      "Don't use a blurred, multi-stop gradient 'hero mesh' as a background.",
+      "Don't default to '3 equal cards + centered everything' on pages that have room to be asymmetric.",
+      "Don't use window.alert() or toast-only feedback for form errors.",
+      "Don't ship nested cards, decorative border-left color stripes, gradient text, or glassmorphism as a default choice.",
+      "Don't use ruby as a button fill — accent for destructive/lost states only, always as a soft tint.",
+      "Don't mix IBM Plex Mono into body/UI copy.",
+      "Don't use pure black for text in either theme."
+    ]
+  }
+}

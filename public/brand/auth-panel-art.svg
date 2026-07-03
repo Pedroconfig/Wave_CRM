@@ -1,0 +1,14 @@
+<svg width="800" height="600" viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg">
+  <rect width="800" height="600" fill="#1c1e54" />
+  <path d="M0 420 C 160 340, 300 480, 460 380 S 720 300, 800 360 L 800 600 L 0 600 Z" fill="#26285f" />
+  <path d="M0 480 C 180 420, 320 540, 500 460 S 700 400, 800 440 L 800 600 L 0 600 Z" fill="#2d2f6e" />
+  <path
+    d="M120 300L220 170L280 250L340 130L460 240"
+    stroke="#665efd"
+    stroke-width="10"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    fill="none"
+    opacity="0.5"
+  />
+</svg>
