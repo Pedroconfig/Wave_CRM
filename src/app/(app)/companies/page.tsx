@@ -4,15 +4,7 @@ import { getTenantContext } from "@/lib/tenant";
 import { prisma } from "@/lib/prisma";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
-import { EntityAvatar } from "@/components/entity-avatar";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { CompaniesTable } from "./companies-table";
 
 export default async function CompaniesPage() {
   const { organizationId } = await getTenantContext();
@@ -53,42 +45,15 @@ export default async function CompaniesPage() {
           </Link>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead>Nome</TableHead>
-                <TableHead>Domínio</TableHead>
-                <TableHead>Setor</TableHead>
-                <TableHead>Contatos</TableHead>
-                <TableHead className="w-0" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {companies.map((c) => (
-                <TableRow key={c.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-2.5">
-                      <EntityAvatar name={c.name} />
-                      <span className="font-normal">{c.name}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>{c.domain ?? "—"}</TableCell>
-                  <TableCell>{c.industry ?? "—"}</TableCell>
-                  <TableCell className="tabular">{c._count.contacts}</TableCell>
-                  <TableCell className="text-right">
-                    <Link
-                      href={`/companies/${c.id}`}
-                      className={buttonVariants({ variant: "ghost", size: "sm" })}
-                    >
-                      Editar
-                    </Link>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <CompaniesTable
+          companies={companies.map((c) => ({
+            id: c.id,
+            name: c.name,
+            domain: c.domain,
+            industry: c.industry,
+            contactCount: c._count.contacts,
+          }))}
+        />
       )}
     </main>
   );

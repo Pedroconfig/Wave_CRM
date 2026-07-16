@@ -5,11 +5,9 @@ import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { TagPicker } from "@/components/tag-picker";
 import type { DealActionState } from "./actions";
-
-const selectClass =
-  "h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 export type DealFormValues = {
   title: string;
@@ -80,43 +78,40 @@ export function DealForm({
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="currency">Moeda</Label>
-          <select
+          <NativeSelect
             id="currency"
             name="currency"
             defaultValue={defaultValues?.currency ?? "BRL"}
-            className={selectClass}
           >
             <option value="BRL">BRL</option>
             <option value="USD">USD</option>
             <option value="EUR">EUR</option>
-          </select>
+          </NativeSelect>
         </div>
       </div>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="stageId">Estágio *</Label>
-        <select
+        <NativeSelect
           id="stageId"
           name="stageId"
           required
           defaultValue={defaultValues?.stageId ?? stages[0]?.id}
-          className={selectClass}
         >
           {stages.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="contactId">Contato</Label>
-        <select
+        <NativeSelect
           id="contactId"
           name="contactId"
           defaultValue={defaultValues?.contactId ?? ""}
-          className={selectClass}
         >
           <option value="">— Nenhum —</option>
           {contacts.map((c) => (
@@ -124,16 +119,15 @@ export function DealForm({
               {c.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="companyId">Empresa</Label>
-        <select
+        <NativeSelect
           id="companyId"
           name="companyId"
           defaultValue={defaultValues?.companyId ?? ""}
-          className={selectClass}
         >
           <option value="">— Nenhuma —</option>
           {companies.map((c) => (
@@ -141,7 +135,7 @@ export function DealForm({
               {c.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
 
       <div className="flex flex-col gap-2">

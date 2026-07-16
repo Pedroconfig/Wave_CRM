@@ -6,7 +6,7 @@ import { InvitationStatus, UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getTenantContext } from "@/lib/tenant";
 import { canManageTeam } from "@/lib/roles";
-import { inviteSchema } from "@/lib/validation";
+import { inviteSchema, memberRoleSchema } from "@/lib/validation";
 
 export type InviteActionState = { ok?: boolean; error?: string } | null;
 
@@ -93,6 +93,77 @@ export async function revokeInvitation(formData: FormData): Promise<void> {
   await prisma.invitation.updateMany({
     where: { id, organizationId, status: InvitationStatus.PENDING },
     data: { status: InvitationStatus.REVOKED },
+  });
+
+  revalidatePath("/team");
+}
+
+// Mesmo contrato de estado das ações de convite.
+export type MemberActionState = InviteActionState;
+
+export async function updateMemberRole(
+  _prev: MemberActionState,
+  formData: FormData,
+): Promise<MemberActionState> {
+  const { organizationId, userId, role } = await getTenantContext();
+  if (!canManageTeam(role)) return { error: "Sem permissão para alterar cargos" };
+
+  const targetId = String(formData.get("id") ?? "");
+  if (!targetId) return { error: "Membro inválido" };
+  if (targetId === userId) return { error: "Você não pode alterar o próprio cargo" };
+
+  const parsed = memberRoleSchema.safeParse({
+    role: String(formData.get("role") ?? ""),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Cargo inválido" };
+  }
+
+  const target = await prisma.user.findFirst({
+    where: { id: targetId, organizationId },
+    select: { role: true },
+  });
+  if (!target) return { error: "Membro não encontrado" };
+  if (target.role === UserRole.OWNER) {
+    return { error: "O cargo do proprietário não pode ser alterado" };
+  }
+
+  await prisma.user.updateMany({
+    where: { id: targetId, organizationId },
+    data: { role: parsed.data.role as UserRole },
+  });
+
+  revalidatePath("/team");
+  return { ok: true };
+}
+
+export async function removeMember(formData: FormData): Promise<void> {
+  const { organizationId, userId, role } = await getTenantContext();
+  if (!canManageTeam(role)) return;
+
+  const targetId = String(formData.get("id") ?? "");
+  if (!targetId || targetId === userId) return;
+
+  const target = await prisma.user.findFirst({
+    where: { id: targetId, organizationId },
+    select: { role: true },
+  });
+  if (!target || target.role === UserRole.OWNER) return;
+
+  // Contact/Deal/Task.owner e Invitation.invitedBy são FKs obrigatórias
+  // (onDelete: Restrict), então o delete só passa depois de reatribuir esses
+  // registros para quem executa a ação. Activity.userId e Message.userId são
+  // opcionais (SetNull) e se resolvem sozinhos.
+  await prisma.$transaction(async (tx) => {
+    const scope = { where: { ownerId: targetId, organizationId }, data: { ownerId: userId } };
+    await tx.contact.updateMany(scope);
+    await tx.deal.updateMany(scope);
+    await tx.task.updateMany(scope);
+    await tx.invitation.updateMany({
+      where: { invitedById: targetId, organizationId },
+      data: { invitedById: userId },
+    });
+    await tx.user.deleteMany({ where: { id: targetId, organizationId } });
   });
 
   revalidatePath("/team");

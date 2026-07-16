@@ -4,15 +4,7 @@ import { getTenantContext } from "@/lib/tenant";
 import { prisma } from "@/lib/prisma";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
-import { TagChip } from "@/components/tag-chip";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { TagsTable } from "./tags-table";
 
 export default async function TagsPage() {
   const { organizationId } = await getTenantContext();
@@ -45,37 +37,15 @@ export default async function TagsPage() {
           Nenhuma tag ainda. Clique em “Nova tag” para começar.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Tag</TableHead>
-                <TableHead>Contatos</TableHead>
-                <TableHead>Negócios</TableHead>
-                <TableHead className="w-0" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {tags.map((t) => (
-                <TableRow key={t.id}>
-                  <TableCell>
-                    <TagChip name={t.name} color={t.color} />
-                  </TableCell>
-                  <TableCell>{t._count.contacts}</TableCell>
-                  <TableCell>{t._count.deals}</TableCell>
-                  <TableCell className="text-right">
-                    <Link
-                      href={`/tags/${t.id}`}
-                      className={buttonVariants({ variant: "ghost", size: "sm" })}
-                    >
-                      Editar
-                    </Link>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <TagsTable
+          tags={tags.map((t) => ({
+            id: t.id,
+            name: t.name,
+            color: t.color,
+            contactCount: t._count.contacts,
+            dealCount: t._count.deals,
+          }))}
+        />
       )}
     </main>
   );

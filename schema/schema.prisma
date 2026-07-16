@@ -45,6 +45,30 @@ enum TaskStatus {
   CANCELLED
 }
 
+enum MessageChannel {
+  WHATSAPP // único canal por ora; extensível (SMS, etc.)
+}
+
+enum MessageDirection {
+  INBOUND  // recebida do cliente
+  OUTBOUND // enviada pelo time via CRM
+}
+
+enum MessageStatus {
+  QUEUED    // criada, ainda não confirmada pelo provedor
+  SENT      // aceita pelo provedor
+  DELIVERED // entregue no aparelho
+  READ      // lida pelo destinatário
+  FAILED    // falha de envio/entrega
+}
+
+enum IntegrationStatus {
+  PENDING      // nunca conectada
+  CONNECTED    // ativa, pronta pra enviar/receber
+  ERROR        // tentativa de conexão falhou
+  DISCONNECTED // foi desconectada manualmente
+}
+
 // ============================================================
 // ORGANIZATION — o TENANT (a empresa que assina/usa o Wave)
 // É a fronteira de isolamento: todo dado operacional pertence
@@ -70,6 +94,9 @@ model Organization {
   tasks      Task[]
   tags       Tag[]
   invitations Invitation[]
+  conversations Conversation[]
+  messages      Message[]
+  whatsappIntegration WhatsAppIntegration?
 }
 
 // ============================================================
@@ -96,6 +123,8 @@ model User {
   activities      Activity[] // autor da atividade
   tasks           Task[]
   sentInvitations Invitation[] // convites que este usuário enviou
+  messages        Message[]    // mensagens outbound que este usuário enviou
+  connectedIntegrations WhatsAppIntegration[] // integrações que este usuário conectou
 
   @@index([organizationId])
   @@index([email])
@@ -152,6 +181,7 @@ model Contact {
   activities Activity[]
   tasks      Task[]
   tags       Tag[]      @relation("ContactTags")
+  conversations Conversation[]
 
   @@index([organizationId])
   @@index([ownerId])
@@ -350,4 +380,88 @@ model Invitation {
   @@unique([organizationId, email]) // 1 convite ativo por email/empresa
   @@index([organizationId])
   @@index([token])
+}
+
+// ============================================================
+// CONVERSA — thread de mensagens com um contato (WhatsApp)
+// O "lado conversacional" do CRM, entregue via WhatsApp.
+// ============================================================
+
+model Conversation {
+  id        String         @id @default(cuid())
+  channel   MessageChannel @default(WHATSAPP)
+  lastMessageAt DateTime?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId String
+
+  messages Message[]
+
+  @@unique([organizationId, contactId, channel]) // 1 conversa por contato/canal/tenant
+  @@index([organizationId, lastMessageAt])
+}
+
+model Message {
+  id        String           @id @default(cuid())
+  direction MessageDirection
+  body      String
+  status    MessageStatus    @default(QUEUED)
+  externalId String?         // id da mensagem no provedor (p/ callback de status)
+  error      String?         // motivo da falha, quando status = FAILED
+  createdAt  DateTime         @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String
+
+  // Autor do outbound; null p/ inbound (ou se o membro for removido).
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId String?
+
+  @@index([conversationId, createdAt])
+  @@index([organizationId])
+  @@index([externalId])
+}
+
+// ============================================================
+// INTEGRAÇÃO WHATSAPP — onboarding guiado (Meta Embedded Signup)
+// Uma por organização: a org autentica o admin da empresa via Meta,
+// o backend troca o code por token, salva o vínculo com a WABA/número
+// e confirma o webhook. É a chave de roteamento do inbound multi-tenant
+// (webhook casa entry[].id == wabaId → organizationId).
+// ============================================================
+
+model WhatsAppIntegration {
+  id     String             @id @default(cuid())
+  status IntegrationStatus  @default(PENDING)
+
+  wabaId             String? @unique // WhatsApp Business Account id — roteia o webhook
+  phoneNumberId      String?
+  displayPhoneNumber String?
+  verifiedName       String?
+
+  accessToken       String? // token de negócio (sensível — nunca expor ao client)
+  tokenExpiresAt    DateTime?
+  webhookSubscribed Boolean   @default(false)
+  error             String? // motivo da última falha, quando status = ERROR
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String       @unique // 1 integração WhatsApp por tenant
+
+  connectedBy   User?     @relation(fields: [connectedById], references: [id], onDelete: SetNull)
+  connectedById String?
+  connectedAt   DateTime?
+
+  @@index([organizationId])
+  @@index([wabaId])
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { TagPicker } from "@/components/tag-picker";
 import type { ContactActionState } from "./actions";
 
@@ -88,11 +89,10 @@ export function ContactForm({
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="companyId">Empresa</Label>
-        <select
+        <NativeSelect
           id="companyId"
           name="companyId"
           defaultValue={defaultValues?.companyId ?? ""}
-          className="h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <option value="">— Nenhuma —</option>
           {companies.map((c) => (
@@ -100,7 +100,7 @@ export function ContactForm({
               {c.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
 
       <TagPicker tags={tags} selectedIds={selectedTagIds} />

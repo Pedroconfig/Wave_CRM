@@ -6,10 +6,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { TaskActionState } from "./actions";
-
-const selectClass =
-  "h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 export type TaskFormValues = {
   title: string;
@@ -77,11 +75,10 @@ export function TaskForm({
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="dealId">Negócio</Label>
-        <select
+        <NativeSelect
           id="dealId"
           name="dealId"
           defaultValue={defaultValues?.dealId ?? ""}
-          className={selectClass}
         >
           <option value="">— Nenhum —</option>
           {deals.map((d) => (
@@ -89,16 +86,15 @@ export function TaskForm({
               {d.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="contactId">Contato</Label>
-        <select
+        <NativeSelect
           id="contactId"
           name="contactId"
           defaultValue={defaultValues?.contactId ?? ""}
-          className={selectClass}
         >
           <option value="">— Nenhum —</option>
           {contacts.map((c) => (
@@ -106,7 +102,7 @@ export function TaskForm({
               {c.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
 
       {state?.error && <p className="text-sm text-destructive">{state.error}</p>}

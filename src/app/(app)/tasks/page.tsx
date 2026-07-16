@@ -1,21 +1,10 @@
 import Link from "next/link";
-import { Plus, Check } from "@phosphor-icons/react/ssr";
+import { Plus } from "@phosphor-icons/react/ssr";
 import { getTenantContext } from "@/lib/tenant";
 import { prisma } from "@/lib/prisma";
-import { formatDate } from "@/lib/format";
-import { cn } from "@/lib/utils";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
-import { StatusBadge, taskStatusBadge } from "@/components/status-badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { setTaskStatus } from "./actions";
+import { TasksTable } from "./tasks-table";
 
 export default async function TasksPage() {
   const { organizationId } = await getTenantContext();
@@ -59,65 +48,21 @@ export default async function TasksPage() {
           </Link>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead>Título</TableHead>
-                <TableHead>Vencimento</TableHead>
-                <TableHead>Vínculo</TableHead>
-                <TableHead>Responsável</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="w-0" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {tasks.map((t) => {
-                const overdue =
-                  t.status === "PENDING" && t.dueDate && t.dueDate < todayUTC;
-                const link = t.deal
-                  ? t.deal.title
-                  : t.contact
-                    ? `${t.contact.firstName} ${t.contact.lastName ?? ""}`.trim()
-                    : "—";
-                const badge = taskStatusBadge(t.status);
-                return (
-                  <TableRow key={t.id}>
-                    <TableCell className="font-normal">
-                      <Link href={`/tasks/${t.id}`} className="hover:underline">
-                        {t.title}
-                      </Link>
-                    </TableCell>
-                    <TableCell
-                      className={cn(
-                        "tabular",
-                        overdue && "font-normal text-overdue",
-                      )}
-                    >
-                      {t.dueDate ? formatDate(t.dueDate) : "—"}
-                    </TableCell>
-                    <TableCell>{link}</TableCell>
-                    <TableCell>{t.owner.name}</TableCell>
-                    <TableCell>
-                      <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {t.status === "PENDING" && (
-                        <form action={setTaskStatus}>
-                          <input type="hidden" name="id" value={t.id} />
-                          <input type="hidden" name="status" value="DONE" />
-                          <Button type="submit" variant="ghost" size="sm">
-                            <Check size={16} /> Concluir
-                          </Button>
-                        </form>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
+        <TasksTable
+          todayUTC={todayUTC}
+          tasks={tasks.map((t) => ({
+            id: t.id,
+            title: t.title,
+            dueDate: t.dueDate,
+            status: t.status,
+            ownerName: t.owner.name,
+            linkName: t.deal
+              ? t.deal.title
+              : t.contact
+                ? `${t.contact.firstName} ${t.contact.lastName ?? ""}`.trim()
+                : "—",
+          }))}
+        />
       )}
     </main>
   );

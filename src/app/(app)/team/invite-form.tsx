@@ -4,10 +4,8 @@ import { useActionState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { createInvitation, type InviteActionState } from "./actions";
-
-const selectClass =
-  "h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 export function InviteForm({
   roles,
@@ -43,13 +41,13 @@ export function InviteForm({
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="role">Cargo</Label>
-        <select id="role" name="role" defaultValue="SALES" className={selectClass}>
+        <NativeSelect id="role" name="role" defaultValue="SALES" className="w-auto">
           {roles.map((r) => (
             <option key={r.value} value={r.value}>
               {r.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       <Button type="submit" disabled={pending}>
         {pending ? "Enviando..." : "Convidar"}

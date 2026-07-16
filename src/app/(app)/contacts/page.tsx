@@ -4,16 +4,7 @@ import { getTenantContext } from "@/lib/tenant";
 import { prisma } from "@/lib/prisma";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
-import { EntityAvatar } from "@/components/entity-avatar";
-import { TagChip } from "@/components/tag-chip";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { ContactsTable } from "./contacts-table";
 
 export default async function ContactsPage() {
   const { organizationId } = await getTenantContext();
@@ -58,56 +49,17 @@ export default async function ContactsPage() {
           </Link>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead>Nome</TableHead>
-                <TableHead>Empresa</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Telefone</TableHead>
-                <TableHead>Origem</TableHead>
-                <TableHead className="w-0" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {contacts.map((c) => {
-                const name = `${c.firstName} ${c.lastName ?? ""}`.trim();
-                return (
-                  <TableRow key={c.id} className="group">
-                    <TableCell>
-                      <div className="flex items-center gap-2.5">
-                        <EntityAvatar name={name} />
-                        <div className="flex flex-col gap-1">
-                          <span className="font-normal">{name}</span>
-                          {c.tags.length > 0 && (
-                            <div className="flex flex-wrap gap-1">
-                              {c.tags.map((t) => (
-                                <TagChip key={t.id} name={t.name} color={t.color} />
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>{c.company?.name ?? "—"}</TableCell>
-                    <TableCell>{c.email ?? "—"}</TableCell>
-                    <TableCell className="tabular">{c.phone ?? "—"}</TableCell>
-                    <TableCell>{c.source ?? "—"}</TableCell>
-                    <TableCell className="text-right">
-                      <Link
-                        href={`/contacts/${c.id}`}
-                        className={buttonVariants({ variant: "ghost", size: "sm" })}
-                      >
-                        Editar
-                      </Link>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
+        <ContactsTable
+          contacts={contacts.map((c) => ({
+            id: c.id,
+            name: `${c.firstName} ${c.lastName ?? ""}`.trim(),
+            email: c.email,
+            phone: c.phone,
+            source: c.source,
+            companyName: c.company?.name ?? null,
+            tags: c.tags,
+          }))}
+        />
       )}
     </main>
   );

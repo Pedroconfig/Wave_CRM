@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Buildings,
+  ChatCircle,
   ChartBar,
   Kanban,
   List,
   ListChecks,
+  PlugsConnected,
+  SidebarSimple,
   SquaresFour,
   Tag,
   Users,
@@ -26,10 +29,12 @@ const NAV = [
   { href: "/reports", label: "Relatórios", icon: ChartBar },
   { href: "/deals", label: "Negócios", icon: Kanban },
   { href: "/contacts", label: "Contatos", icon: Users },
+  { href: "/conversations", label: "Conversas", icon: ChatCircle },
   { href: "/companies", label: "Empresas", icon: Buildings },
   { href: "/tasks", label: "Tarefas", icon: ListChecks },
   { href: "/tags", label: "Tags", icon: Tag },
   { href: "/team", label: "Equipe", icon: UsersThree },
+  { href: "/integrations", label: "Integrações", icon: PlugsConnected },
 ];
 
 function Brand() {
@@ -100,25 +105,74 @@ function Footer({ user }: { user: { name: string; roleLabel: string } }) {
   );
 }
 
+const COLLAPSE_KEY = "sidebar:collapsed";
+
 export function AppSidebar({
   user,
 }: {
   user: { name: string; roleLabel: string };
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false); // drawer mobile
+  const [collapsed, setCollapsed] = useState(false); // recolhido no desktop
+
+  // Restaura a preferência de recolhimento (só existe no cliente).
+  useEffect(() => {
+    setCollapsed(localStorage.getItem(COLLAPSE_KEY) === "1");
+  }, []);
+
+  function toggleCollapsed() {
+    setCollapsed((c) => {
+      const next = !c;
+      localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
+      return next;
+    });
+  }
 
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
+      <aside
+        className={cn(
+          "sticky top-0 hidden h-dvh w-60 shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
+          collapsed ? "md:hidden" : "md:flex",
+        )}
+      >
         <div aria-hidden className="bg-mesh pointer-events-none absolute inset-0 opacity-[0.08]" />
-        <div className="relative flex h-14 items-center">
+        <div className="relative flex h-14 items-center justify-between pr-2">
           <Brand />
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label="Recolher menu"
+            className="inline-flex size-9 items-center justify-center rounded-md text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+          >
+            <SidebarSimple size={18} />
+          </button>
         </div>
         <div className="relative flex flex-1 flex-col">
           <NavList />
           <Footer user={user} />
         </div>
+      </aside>
+
+      {/* Faixa recolhida no desktop — ocupa espaço no fluxo (sem sobrepor conteúdo) */}
+      <aside
+        className={cn(
+          "sticky top-0 hidden h-dvh w-12 shrink-0 flex-col items-center gap-1 border-r border-sidebar-border bg-sidebar py-3 text-sidebar-foreground",
+          collapsed ? "md:flex" : "md:hidden",
+        )}
+      >
+        <span className="icon-chip icon-chip-sm bg-sidebar-primary text-sidebar-primary-foreground">
+          <WaveMark size={14} />
+        </span>
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          aria-label="Abrir menu"
+          className="mt-1 inline-flex size-9 items-center justify-center rounded-md text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+        >
+          <SidebarSimple size={18} />
+        </button>
       </aside>
 
       {/* Mobile top bar */}

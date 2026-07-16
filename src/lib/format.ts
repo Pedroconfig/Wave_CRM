@@ -14,11 +14,25 @@ export function formatCurrencyInput(value: number): string {
   }).format(value);
 }
 
+// Sem timezone por usuário no schema, fixamos America/Sao_Paulo (o mercado
+// deste produto) — sem isso, o horário renderiza no fuso do processo do
+// servidor, que normalmente é UTC, e pode ficar horas errado pro usuário.
+const DISPLAY_TIME_ZONE = "America/Sao_Paulo";
+
 /** Format a date/time in pt-BR (e.g. 02/07/2026 14:30). */
 export function formatDateTime(date: Date): string {
   return new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "short",
     timeStyle: "short",
+    timeZone: DISPLAY_TIME_ZONE,
+  }).format(date);
+}
+
+/** Format just the time in pt-BR (e.g. 14:30) — for chat bubbles. */
+export function formatTime(date: Date): string {
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeStyle: "short",
+    timeZone: DISPLAY_TIME_ZONE,
   }).format(date);
 }
 

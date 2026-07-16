@@ -112,9 +112,55 @@ export const inviteSchema = z.object({
   role: z.enum(["ADMIN", "MANAGER", "SALES"]),
 });
 
+// Cargo atribuível a um membro já existente. OWNER nunca é atribuível —
+// pertence a quem registrou a organização (ver src/lib/roles.ts).
+export const memberRoleSchema = z.object({
+  role: z.enum(["ADMIN", "MANAGER", "SALES"]),
+});
+
 export const acceptInviteSchema = z.object({
   name: z.string().trim().min(2, "Nome muito curto").max(100),
   password: z.string().min(8, "A senha precisa de ao menos 8 caracteres").max(200),
+});
+
+// Conexão manual do WhatsApp — o cliente cola credenciais reais obtidas no
+// Meta Business Manager (WhatsApp → Configuração da API). Estes três campos
+// são exatamente o que as chamadas à Graph API precisam (ver src/lib/whatsapp.ts):
+// accessToken vai no header Authorization de toda chamada; phoneNumberId e
+// wabaId vão no path das chamadas de detalhes/webhook/envio.
+export const manualWhatsAppSchema = z.object({
+  wabaId: z.string().trim().min(1, "Informe o WhatsApp Business Account ID"),
+  phoneNumberId: z.string().trim().min(1, "Informe o Phone Number ID"),
+  accessToken: z.string().trim().min(20, "Token inválido").max(2000),
+});
+
+// Payload do Embedded Signup da Meta. Em modo demonstração (sem app Meta
+// configurado) os três campos vêm vazios; em modo live, os três vêm juntos.
+export const connectWhatsAppSchema = z
+  .object({
+    code: z.string().trim().min(1).optional(),
+    wabaId: z.string().trim().min(1).optional(),
+    phoneNumberId: z.string().trim().min(1).optional(),
+  })
+  .refine(
+    (data) => {
+      const fields = [data.code, data.wabaId, data.phoneNumberId];
+      return fields.every(Boolean) || fields.every((v) => !v);
+    },
+    { message: "Dados incompletos do Embedded Signup" },
+  );
+
+export const startConversationSchema = z.object({
+  contactId: z.string().trim().min(1, "Selecione um contato"),
+});
+
+export const newConversationContactSchema = z.object({
+  name: z.string().trim().min(1, "Informe um nome").max(100),
+  phone: z.string().trim().min(8, "Telefone inválido").max(40),
+});
+
+export const sendMessageSchema = z.object({
+  body: z.string().trim().min(1, "Escreva uma mensagem").max(4096, "Mensagem muito longa"),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

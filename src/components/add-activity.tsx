@@ -4,10 +4,8 @@ import { useActionState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { createActivity, type ActivityActionState } from "@/app/(app)/activities/actions";
-
-const selectClass =
-  "h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 type Props = {
   dealId?: string;
@@ -35,13 +33,13 @@ export function AddActivity({ dealId, contactId, types }: Props) {
         <Label htmlFor="type" className="sr-only">
           Tipo
         </Label>
-        <select id="type" name="type" defaultValue="NOTE" className={selectClass}>
+        <NativeSelect id="type" name="type" defaultValue="NOTE" className="w-auto">
           {types.map((t) => (
             <option key={t.value} value={t.value}>
               {t.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <span className="text-xs text-muted-foreground">
           registrado por você agora
         </span>

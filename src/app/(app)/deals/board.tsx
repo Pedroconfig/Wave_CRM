@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Kanban } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/format";
 import { stageAccent } from "@/lib/ui";
+import { matchesQuery } from "@/lib/search";
 import { TagChip } from "@/components/tag-chip";
 import { EntityAvatar } from "@/components/entity-avatar";
 import { EmptyState } from "@/components/empty-state";
+import { ListSearch } from "@/components/list-search";
 import { StatusBadge, dealStatusBadge } from "@/components/status-badge";
 import { moveDeal } from "./actions";
 
@@ -34,6 +36,7 @@ export function Board({ columns }: { columns: Column[] }) {
   const [cols, setCols] = useState(columns);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overCol, setOverCol] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
 
   // Re-sync with authoritative server data after each refresh, using React's
   // "adjust state during render" pattern (avoids a setState-in-effect).
@@ -70,17 +73,39 @@ export function Board({ columns }: { columns: Column[] }) {
     router.refresh();
   }
 
-  // Weighted forecast per column, scaled against the strongest column.
-  const weighted = (c: Column) =>
-    c.deals.reduce((s, d) => s + d.value, 0) * (c.probability / 100);
-  const maxWeighted = Math.max(1, ...cols.map(weighted));
+  // Per-column count/total/weighted-forecast, computed over ALL deals (not
+  // the filtered view) so these stay stable while search only narrows what's
+  // rendered below — and the count badge can show "N de M" while filtered.
+  const totals = cols.map((c) => {
+    const total = c.deals.reduce((s, d) => s + d.value, 0);
+    return { id: c.id, count: c.deals.length, total, w: total * (c.probability / 100) };
+  });
+  const maxWeighted = Math.max(1, ...totals.map((t) => t.w));
+  const totalsById = new Map(totals.map((t) => [t.id, t]));
+
+  const filteredCols = useMemo(() => {
+    if (!query.trim()) return cols;
+    return cols.map((c) => ({
+      ...c,
+      deals: c.deals.filter((d) =>
+        matchesQuery([d.title, d.subtitle, ...d.tags.map((t) => t.name)], query),
+      ),
+    }));
+  }, [cols, query]);
 
   return (
-    <div className="flex flex-1 gap-4 overflow-x-auto pb-4">
-      {cols.map((col) => {
+    <div className="flex flex-1 flex-col gap-4 overflow-hidden">
+      <ListSearch
+        value={query}
+        onChange={setQuery}
+        placeholder="Buscar negócios…"
+        className="max-w-xs"
+      />
+      <div className="flex flex-1 gap-4 overflow-x-auto pb-4">
+      {filteredCols.map((col) => {
         const accent = stageAccent(col.probability);
-        const total = col.deals.reduce((sum, d) => sum + d.value, 0);
-        const w = weighted(col);
+        const { total, w, count } = totalsById.get(col.id)!;
+        const filtering = query.trim().length > 0;
         return (
           <section
             key={col.id}
@@ -110,7 +135,7 @@ export function Board({ columns }: { columns: Column[] }) {
                   </span>
                 </div>
                 <span className="text-xs text-muted-foreground tabular">
-                  {col.deals.length}
+                  {filtering ? `${col.deals.length} de ${count}` : count}
                 </span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-background">
@@ -179,7 +204,11 @@ export function Board({ columns }: { columns: Column[] }) {
                     icon={Kanban}
                     tone="neutral"
                     compact
-                    title="Arraste negócios para cá"
+                    title={
+                      query.trim()
+                        ? `Nenhum resultado para "${query}"`
+                        : "Arraste negócios para cá"
+                    }
                     className="py-6"
                   />
                 </div>
@@ -192,6 +221,7 @@ export function Board({ columns }: { columns: Column[] }) {
           </section>
         );
       })}
+      </div>
     </div>
   );
 }
