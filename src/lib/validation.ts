@@ -163,6 +163,12 @@ export const sendMessageSchema = z.object({
   body: z.string().trim().min(1, "Escreva uma mensagem").max(4096, "Mensagem muito longa"),
 });
 
+// Número de destino do "enviar mensagem de teste" em Integrações — mesma
+// validação de telefone usada para abrir conversa com um número novo.
+export const testMessageSchema = z.object({
+  phone: z.string().trim().min(8, "Telefone inválido").max(40),
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ContactInput = z.infer<typeof contactSchema>;

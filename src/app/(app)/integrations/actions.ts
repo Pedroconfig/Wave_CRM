@@ -5,11 +5,13 @@ import { IntegrationStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getTenantContext } from "@/lib/tenant";
 import { canManageTeam } from "@/lib/roles";
-import { connectWhatsAppSchema, manualWhatsAppSchema } from "@/lib/validation";
+import { connectWhatsAppSchema, manualWhatsAppSchema, testMessageSchema } from "@/lib/validation";
 import {
   exchangeCodeForToken,
   getPhoneNumberDetails,
+  normalizeMsisdn,
   registerPhoneNumber,
+  sendWhatsAppMessage,
   subscribeWabaWebhook,
 } from "@/lib/whatsapp";
 
@@ -114,6 +116,8 @@ export async function connectWhatsApp(input: {
       },
     });
   } catch (err) {
+    // `err.message` já vem traduzido (translateGraphError, em src/lib/whatsapp.ts)
+    // quando a falha veio da Graph API — repassa direto pro usuário.
     const message = err instanceof Error ? err.message : "Falha desconhecida";
     await prisma.whatsAppIntegration.upsert({
       where: { organizationId },
@@ -121,7 +125,7 @@ export async function connectWhatsApp(input: {
       update: { status: IntegrationStatus.ERROR, error: message },
     });
     revalidatePath("/integrations");
-    return { error: "Não foi possível concluir a conexão com a Meta — tente novamente" };
+    return { error: message };
   }
 
   revalidatePath("/integrations");
@@ -196,6 +200,8 @@ export async function connectWhatsAppManual(
       },
     });
   } catch (err) {
+    // `err.message` já vem traduzido (translateGraphError, em src/lib/whatsapp.ts)
+    // quando a falha veio da Graph API — repassa direto pro usuário.
     const message = err instanceof Error ? err.message : "Falha desconhecida";
     await prisma.whatsAppIntegration.upsert({
       where: { organizationId },
@@ -203,7 +209,7 @@ export async function connectWhatsAppManual(
       update: { status: IntegrationStatus.ERROR, error: message },
     });
     revalidatePath("/integrations");
-    return { error: `Não foi possível validar as credenciais: ${message}` };
+    return { error: message };
   }
 
   revalidatePath("/integrations");
@@ -229,5 +235,64 @@ export async function disconnectWhatsApp(): Promise<IntegrationActionState> {
   });
 
   revalidatePath("/integrations");
+  return { ok: true };
+}
+
+export type TestMessageState = { ok?: boolean; error?: string } | null;
+
+/**
+ * Envia uma mensagem de teste pra um número informado, usando a integração
+ * conectada da org — dá confirmação imediata de que o canal funciona, sem
+ * depender de esperar uma mensagem real de um contato chegar pelo webhook.
+ *
+ * Não persiste `Message`/`Conversation` (não é uma conversa real, é um teste
+ * do canal) — mesmo caminho de envio de `sendMessage` (conversations/actions.ts).
+ * Fora do modo stub/demonstração, a Cloud API exige que o número de destino já
+ * tenha uma janela de 24h aberta (ou um template aprovado) — sem isso a Meta
+ * rejeita texto livre; a UI documenta essa condição pro usuário.
+ */
+export async function sendTestMessage(
+  _prev: TestMessageState,
+  formData: FormData,
+): Promise<TestMessageState> {
+  const { organizationId, role } = await getTenantContext();
+  if (!canManageTeam(role)) {
+    return { error: "Sem permissão para testar integrações" };
+  }
+
+  const parsed = testMessageSchema.safeParse({
+    phone: String(formData.get("phone") ?? ""),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Dados inválidos" };
+  }
+
+  const to = normalizeMsisdn(parsed.data.phone);
+  if (!to) {
+    return { error: "Telefone inválido — inclua o DDI (ex.: 55 11 99999-9999)" };
+  }
+
+  const integration = await prisma.whatsAppIntegration.findFirst({
+    where: { organizationId, status: IntegrationStatus.CONNECTED },
+    select: { phoneNumberId: true, accessToken: true },
+  });
+  if (!integration) {
+    return { error: "Conecte o WhatsApp antes de enviar um teste" };
+  }
+
+  try {
+    await sendWhatsAppMessage({
+      to,
+      body: "Mensagem de teste do Wave CRM ✓",
+      phoneNumberId: integration.phoneNumberId,
+      token: integration.accessToken,
+    });
+  } catch (err) {
+    // `err.message` já vem traduzido (translateGraphError) quando a falha veio
+    // da Graph API.
+    const message = err instanceof Error ? err.message : "Falha desconhecida";
+    return { error: message };
+  }
+
   return { ok: true };
 }

@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge, type Tone } from "@/components/status-badge";
 import { connectWhatsApp, disconnectWhatsApp } from "./actions";
 import { ManualConnectForm } from "./manual-connect-form";
+import { ConnectProgress } from "./connect-progress";
+import { TestMessage } from "./test-message";
 
 type Integration = {
   status: string;
@@ -49,16 +51,20 @@ declare global {
 /**
  * Onboarding do WhatsApp — três caminhos pra conectar:
  *
- * 1. Manual (`ManualConnectForm`): o cliente cola WABA ID + Phone Number ID +
- *    Access Token, já obtidos no Meta Business Manager. Caminho principal —
- *    não depende de um app Meta com Embedded Signup aprovado.
- * 2. Live (`mode === "live"`, NEXT_PUBLIC_META_APP_ID/CONFIG_ID setados):
+ * 1. Live (`mode === "live"`, NEXT_PUBLIC_META_APP_ID/CONFIG_ID setados):
  *    carrega o SDK do Facebook, escuta o postMessage `WA_EMBEDDED_SIGNUP`
  *    (devolve waba_id + phone_number_id) e abre FB.login pra obter o `code` —
  *    os três seguem juntos pra Server Action `connectWhatsApp`, que troca o
- *    code por token, confirma o webhook e persiste a integração.
- * 3. Demonstração: chama a mesma `connectWhatsApp` sem credenciais — pra
+ *    code por token, confirma o webhook e persiste a integração. É o CTA
+ *    principal quando disponível — menos atrito pro cliente, sem precisar
+ *    caçar IDs no Meta Business Manager.
+ * 2. Demonstração: chama a mesma `connectWhatsApp` sem credenciais — pra
  *    testar o onboarding e a aba Conversas de ponta a ponta sem número real.
+ * 3. Manual (`ManualConnectForm`): o cliente cola WABA ID + Phone Number ID +
+ *    Access Token, já obtidos no Meta Business Manager. Em modo live fica
+ *    recolhido em "avançado" (só quem já tem as credenciais em mãos precisa
+ *    dele); sem app Meta configurado (`mode === "demo"`) é o único caminho
+ *    real, então continua visível como principal.
  */
 export function WhatsAppConnect({
   integration,
@@ -209,33 +215,29 @@ export function WhatsAppConnect({
 
           {canManage ? (
             connected ? (
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-4">
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    onClick={handleDisconnect}
+                    disabled={pending}
+                  >
+                    {pending ? "Desconectando..." : "Desconectar WhatsApp"}
+                  </Button>
+                </div>
+                <TestMessage />
+              </div>
+            ) : mode === "live" ? (
+              <div className="flex flex-col gap-4">
                 <Button
                   type="button"
-                  variant="destructive"
-                  onClick={handleDisconnect}
-                  disabled={pending}
+                  onClick={handleConnectLive}
+                  disabled={pending || !sdkReady}
                 >
-                  {pending ? "Desconectando..." : "Desconectar WhatsApp"}
+                  {!sdkReady ? "Carregando..." : "Conectar automaticamente (Embedded Signup)"}
                 </Button>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-4">
-                <ManualConnectForm />
-
-                {mode === "live" && (
-                  <>
-                    <Divider />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleConnectLive}
-                      disabled={pending || !sdkReady}
-                    >
-                      {pending ? "Conectando..." : "Conectar automaticamente (Embedded Signup)"}
-                    </Button>
-                  </>
-                )}
+                {pending && <ConnectProgress />}
 
                 <Divider />
                 <Button
@@ -244,8 +246,32 @@ export function WhatsAppConnect({
                   onClick={handleConnectDemo}
                   disabled={pending}
                 >
-                  {pending ? "Conectando..." : "Conectar (demonstração)"}
+                  Conectar (demonstração)
                 </Button>
+
+                <details className="rounded-md border border-border px-4 py-3 text-sm">
+                  <summary className="cursor-pointer font-normal text-muted-foreground">
+                    Conectar manualmente (avançado)
+                  </summary>
+                  <div className="mt-3">
+                    <ManualConnectForm />
+                  </div>
+                </details>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-4">
+                <ManualConnectForm />
+
+                <Divider />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleConnectDemo}
+                  disabled={pending}
+                >
+                  Conectar (demonstração)
+                </Button>
+                {pending && <ConnectProgress />}
               </div>
             )
           ) : (

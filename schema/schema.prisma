@@ -427,7 +427,13 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@index([organizationId])
-  @@index([externalId])
+  // Idempotência do webhook: a Meta garante entrega at-least-once e re-tenta
+  // sem 200 rápido — sem essa constraint, um retry duplicaria a mensagem
+  // inbound na thread (ver upsertInboundMessage, api/whatsapp/webhook/route.ts).
+  // NULLs não colidem entre si no Postgres, então outbound sem externalId
+  // (falha antes de mandar) e o helper dev-only simulateInboundMessage
+  // continuam livres para coexistir.
+  @@unique([organizationId, externalId])
 }
 
 // ============================================================

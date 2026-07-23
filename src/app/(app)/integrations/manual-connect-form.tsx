@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { connectWhatsAppManual, type IntegrationActionState } from "./actions";
+import { ConnectProgress } from "./connect-progress";
 
 /**
  * Conecta com credenciais reais que o cliente já tem no Meta Business Manager
@@ -56,10 +57,11 @@ export function ManualConnectForm() {
 
       <div>
         <Button type="submit" disabled={pending}>
-          {pending ? "Validando..." : "Conectar"}
+          Conectar
         </Button>
       </div>
 
+      {pending && <ConnectProgress />}
       {state?.error && <p className="text-sm text-destructive">{state.error}</p>}
     </form>
   );

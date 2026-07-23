@@ -66,6 +66,40 @@ export function verifyWebhookSignature(rawBody: string, signatureHeader: string 
   return timingSafeEqual(expectedBuf, receivedBuf);
 }
 
+/**
+ * Traduz o corpo de erro da Graph API (`{ error: { code, error_subcode, message } }`)
+ * pra uma frase pt-BR acionável — em vez de expor o JSON técnico da Meta direto
+ * pro usuário. Cai no texto cru (truncado) só quando o corpo não é o formato
+ * esperado, pra nunca esconder um erro totalmente novo/inesperado.
+ */
+export function translateGraphError(status: number, rawBody: string): string {
+  let code: number | undefined;
+  let subcode: number | undefined;
+  try {
+    const parsed = JSON.parse(rawBody) as {
+      error?: { code?: number; error_subcode?: number; message?: string };
+    };
+    code = parsed.error?.code;
+    subcode = parsed.error?.error_subcode;
+  } catch {
+    // Corpo não é JSON — segue pro fallback genérico abaixo.
+  }
+
+  if (code === 190) {
+    return "Token expirado ou inválido — gere um novo no Meta Business Manager.";
+  }
+  if (code === 100 || code === 33) {
+    return "Não encontramos esse número ou conta — confira o Phone Number ID e o WABA ID.";
+  }
+  if (code === 200 || code === 10 || subcode === 2018001) {
+    return "O token não tem as permissões de WhatsApp necessárias.";
+  }
+  if (code === 368 || code === 4 || code === 80007 || status === 429) {
+    return "Muitas tentativas — aguarde alguns minutos e tente de novo.";
+  }
+  return "Não foi possível validar as credenciais — confira os dados e tente novamente.";
+}
+
 export type SendResult = { externalId: string; status: MessageStatus };
 
 /**
@@ -112,7 +146,7 @@ export async function sendWhatsAppMessage({
 
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    throw new Error(`WhatsApp API ${res.status}: ${detail.slice(0, 300)}`);
+    throw new Error(translateGraphError(res.status, detail));
   }
 
   const data = (await res.json()) as { messages?: { id?: string }[] };
@@ -139,7 +173,7 @@ export async function exchangeCodeForToken(code: string): Promise<ExchangedToken
   const res = await fetch(url);
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    throw new Error(`Falha ao trocar code por token: ${res.status} ${detail.slice(0, 300)}`);
+    throw new Error(translateGraphError(res.status, detail));
   }
 
   const data = (await res.json()) as { access_token?: string; expires_in?: number };
@@ -164,7 +198,7 @@ export async function getPhoneNumberDetails(
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    throw new Error(`Falha ao buscar dados do número: ${res.status} ${detail.slice(0, 300)}`);
+    throw new Error(translateGraphError(res.status, detail));
   }
 
   const data = (await res.json()) as { display_phone_number?: string; verified_name?: string };
@@ -182,7 +216,7 @@ export async function subscribeWabaWebhook(wabaId: string, token: string): Promi
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    throw new Error(`Falha ao inscrever webhook: ${res.status} ${detail.slice(0, 300)}`);
+    throw new Error(translateGraphError(res.status, detail));
   }
 }
 
@@ -202,7 +236,7 @@ export async function registerPhoneNumber(phoneNumberId: string, token: string):
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    throw new Error(`Falha ao registrar número: ${res.status} ${detail.slice(0, 300)}`);
+    throw new Error(translateGraphError(res.status, detail));
   }
 }
 
